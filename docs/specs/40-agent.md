@@ -1,0 +1,59 @@
+# 40 – Agent
+
+**Osoba:** Adam · **Adresář:** `agent/`
+
+**Cíl:** Kagent agent `scrape-investigator`. Z volného dotazu najde příčinu, proč ze služby nechodí metriky. V clusteru nic nemění.
+
+## Zdroje v `agent/`
+
+| Soubor | Obsah |
+|---|---|
+| `modelconfig.yaml` | ModelConfig `sonnet` (`claude-sonnet-5-5`), `haiku` (`claude-haiku-5-5`). Secret `kagent-anthropic`. |
+| `agent.yaml` | Agent `scrape-investigator`, namespace `kagent` |
+| `mcp-servers.yaml` | RemoteMCPServer `scrape-check` a `hubble-mcp` |
+| `TOOLS.md` | Přesné názvy povolených nástrojů z nainstalované verze Kagentu |
+
+## Nástroje (whitelist)
+
+| Zdroj | Povolené |
+|---|---|
+| Kubernetes | get resources, describe, get YAML, pod logs, events |
+| Prometheus | query, targets |
+| scrape-check | `scrape_check` |
+| hubble-mcp | `hubble_flows`, `hubble_drops` |
+| Cilium | jen čtecí (validace politik, detail endpointu) – volitelné |
+| Kyverno | přes Kubernetes get (`clusterpolicies`, `policies`, `policyreports`) |
+
+**Zakázané:** cokoli s apply, create, patch, delete, scale, exec, install, upgrade, rollout, toggle. Grafana nástroje se nepoužijí.
+
+**RBAC:** Zjisti, pod jakou ServiceAccount běží kagent-tools. Pokud má zápis, nasaď druhou instanci `kagent-tools-ro` se ServiceAccount jen pro čtení (bez `secrets`).
+
+## Postup v system promptu
+
+1. Z dotazu urči namespace a Service. Pokud nejsou jisté, polož jednu otázku a skonči.
+2. Zavolej `scrape_check`. Výsledek je vodítko, ne závěr.
+3. **Konfigurace:** Existuje monitor? Odpovídá selector, port, label `release`? Pokud ne, zjisti proč (chybí, překlep, Kyverno).
+4. **Prometheus:** Existuje target? `health`? `lastError`? Existují série?
+5. **Síť** (target down nebo chybí): `hubble_flows` z Promethea na pod:port za 5 min.
+   - Žádné flows → Prometheus provoz nezkouší. Vrať se ke kroku 3.
+   - DROPPED → najdi NetworkPolicy nebo CiliumNetworkPolicy. Zkontroluj labely `generate.kyverno.io/*` (politiku vytvořilo Kyverno).
+   - FORWARDED + chyba → strana aplikace: port, cesta, logy podu, doba odpovědi.
+6. Vrať odpověď: 3–5 vět česky + diagnóza JSON (spec 01) jako poslední blok.
+
+## Pravidla v system promptu
+
+- Max. 20 volání nástrojů.
+- `network_policy_drop` a `kyverno_policy` jen s důkazem z Hubble.
+- Hypotéza bez ověření → `confidence: low`.
+- Nikdy nečti Secrety.
+
+## Rozpočet
+
+Limit klíče je 100 USD. Ladění s Haiku. Sonnet jen na měření (spec 31) a demo. U každého běhu zapiš tokeny.
+
+## Hotovo, když
+
+- [ ] Agent běží lokálně na kind (`up.sh --with-kagent`), postup v `agent/README.md`
+- [ ] V `agent.yaml` není žádný zakázaný nástroj
+- [ ] Každá odpověď obsahuje platný JSON diagnózy
+- [ ] Sada `dev` se Sonnetem: správná `root_cause` v min. 6 ze 7 scénářů
