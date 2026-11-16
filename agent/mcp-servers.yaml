@@ -1,0 +1,24 @@
+# MCP servery aplikací z namespace cluster-radar (streamable HTTP, port 8080).
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: scrape-check
+  namespace: kagent
+spec:
+  description: Porovnávač scrape (nástroj scrape_check), jen čtení
+  url: http://scrape-check.cluster-radar.svc:8080/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 30s
+  sseReadTimeout: 5m0s
+---
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: hubble-mcp
+  namespace: kagent
+spec:
+  description: Hubble flows (nástroje hubble_flows, hubble_drops), jen čtení
+  url: http://hubble-mcp.cluster-radar.svc:8080/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 60s
+  sseReadTimeout: 5m0s

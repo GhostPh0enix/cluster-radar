@@ -1,0 +1,89 @@
+# agent/ – Kagent agent scrape-investigator
+
+Spec: `docs/specs/40-agent.md`. Agent jen čte, v clusteru nic nemění.
+
+## Stav ověření
+
+Nic zde nebylo spuštěno na clusteru (kind/kubectl nebyly k dispozici). Seznam neověřeného viz dole.
+
+## Předpoklady
+
+- kind cluster z `hack/kind/up.sh --with-kagent` (Cilium, Hubble, kps, Kyverno, Kagent)
+- `export ANTHROPIC_API_KEY=...` před `up.sh`. Skript z něj vytvoří Secret `kagent-anthropic` (klíč `ANTHROPIC_API_KEY`). Klíč nikdy do Gitu.
+- Běžící `scrape-check` a `hubble-mcp` v namespace `cluster-radar`
+- CRD verze: tyto soubory používají `kagent.dev/v1alpha2` (Kagent v0.10.x). Kagent v1.0.x má jen `api.kagent.dev/v1alpha3`, jiný tvar Agenta a vyžaduje Substrate. Na kind neověřeno. Verzi připíná `up.sh` (rozhodnutí Jakub/Adam).
+
+## Nasazení (pořadí)
+
+```
+hack/kind/up.sh --with-kagent
+kubectl apply -f agent/modelconfig.yaml
+kubectl apply -f agent/kagent-tools-ro.yaml
+kubectl apply -f agent/mcp-servers.yaml
+kubectl apply -f agent/agent.yaml
+kubectl -n kagent get agent,remotemcpserver,modelconfig
+```
+
+Před použitím projdi checklist v `TOOLS.md`.
+
+## Dotaz na agenta
+
+CLI (v0.10.x, controller přes port-forward; název Service ověřit):
+
+```
+kubectl -n kagent port-forward svc/kagent-controller 8083:8083
+kagent invoke --agent scrape-investigator --task "Ze služby podinfo v namespace scn-07 nechodí metriky. Proč?"
+```
+
+UI: `kubectl -n kagent port-forward svc/kagent-ui 8080:8080`, vybrat agenta `scrape-investigator` (název Service ověřit).
+
+A2A: `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator`.
+
+Pro v1.0.x je flow jiný: `kagent agent session create --agent ...` a `kagent agent session invoke --session <id> --task ...`.
+
+## Haiku / Sonnet
+
+Výchozí je `haiku` (ladění na sadě `dev`). Sonnet jen pro měření (spec 31) a demo.
+
+```
+kubectl -n kagent patch agent scrape-investigator --type merge -p '{"spec":{"declarative":{"modelConfig":"sonnet"}}}'
+```
+
+Zpět: stejně s `"haiku"`. Nebo změň `modelConfig` v `agent.yaml` a `kubectl apply`. Po přepnutí zkontroluj, že pod agenta restartoval.
+
+## Rozpočet (limit klíče 100 USD)
+
+- Ladění jen Haiku. Sonnet jen pro měření a DoD spec 40:
+  - sada `test` (S03, S04, S06, S08) × 3 běhy = 12 běhů Sonnet
+  - sada `dev` (S00, S01, S02, S05, S07, S09, S10) × 1 běh = 7 běhů Sonnet (DoD: správná `root_cause` min. 6 ze 7)
+  - demo
+  - celkem min. 19 běhů Sonnet + demo
+- Odhad nákladů: tokeny na běh zatím neznámé (nic nebylo spuštěno). Po prvním změřeném běhu: cena běhu × 19 + rezerva na opakování, součet porovnat s limitem 100 USD a teprve pak potvrdit práh 70 USD.
+- Navržené pravidlo (ke schválení): v Anthropic Console nastavit spend limit 100 USD a upozornění na 70 USD. Po 70 USD žádný Sonnet mimo měření.
+- U každého běhu zapsat: model, input_tokens, output_tokens, tool_calls, duration_s, cost_usd (sloupce `measurement.csv`, spec 31).
+- Kde číst tokeny:
+  - výsledek A2A tasku: `metadata["kagent_usage_metadata"]` (`promptTokenCount`, `candidatesTokenCount`, `totalTokenCount`), neověřeno na živém payloadu
+  - UI Kagentu: události session
+  - Anthropic Console: skutečná útrata (zdroj pravdy pro rozpočet)
+- Cenu počítej z aktuálního ceníku Anthropic pro `claude-haiku-5-5` a `claude-sonnet-5-5`. Ceny zde neuvádím, nejsou ověřené.
+- Agent nemá v CRD limit volání nástrojů ani iterací. Limit 20 volání je jen v system promptu (neprosaditelný tvrdě).
+
+## RBAC kagent-tools (zjištění)
+
+- Výchozí chart: ClusterRole `<fullname>-cluster-admin-role` s `*` na `*` (vč. secrets), vazba `<fullname>-cluster-admin-rolebinding`. ServiceAccount `kagent-tools` (release `kagent`). Z research, neověřeno na clusteru.
+- Proto agent používá druhou instanci `kagent-tools-ro` (`kagent-tools-ro.yaml`): vlastní SA, ClusterRole get/list/watch s vyjmenovanými zdroji bez `secrets` a bez `pods/exec`, příznak `--read-only`, jen balíky `k8s,prometheus`.
+- Alternativa: Helm `rbac.readOnly=true` + `tools.args={--read-only}`. Read role nemá CRD (monitory, Cilium, Kyverno) a nodes, bylo by nutné `rbac.additionalRules`.
+- Vestavěná instance zůstává s cluster-admin pro ostatní vestavěné agenty. Doporučení Jakubovi: v `hack/kind/values/` nasadit `rbac.readOnly=true`, nebo vestavěné agenty vypnout.
+- Cilium nástroje: potřebují `pods/exec` (zápisové oprávnění), proto vypnuté.
+
+## Neověřeno
+
+- Verze Kagentu na kind (v0.10.6 vs v1.0.1) a že se instaluje bez Substrate
+- Pole CRD v1alpha2 jsou z GitHub zdrojů v0.10.6, ne z živého CRD
+- Existence modelů `claude-haiku-5-5`, `claude-sonnet-5-5` (podle spec) v Anthropic API
+- Image `ghcr.io/kagent-dev/kagent/tools:0.3.1` (tag s `v` nebo bez), příznaky `--tools`, `--read-only`, `--port`, probe `/health`
+- Názvy Service: `scrape-check`, `hubble-mcp` (cluster-radar), `kps-prometheus` (monitoring), `kagent-controller`, `kagent-ui`
+- Namespace `cluster-radar`: chová se cross-namespace RemoteMCPServer bez `allowedNamespaces` (server je v `kagent`, cíl jen URL, mělo by být bez omezení)
+- Že `k8s_*` nástroje bez `kubectl` oprávnění na `secrets` selžou čitelnou chybou (agent musí zvládnout)
+- Tvar tokenů ve výsledku A2A
+- Chování při dotazu s nejasným namespace: agent vrátí otázku + JSON s `unknown`/`low` a prázdnými poli (splňuje DoD "každá odpověď obsahuje JSON"). Platnost proti schématu spec 01 (prázdné `service`) neověřena
