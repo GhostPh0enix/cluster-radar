@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# test certificates are generated, never committed
+*.crt
+*.key

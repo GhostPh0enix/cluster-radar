@@ -1,0 +1,28 @@
+[project]
+name = "cert-check"
+version = "0.1.0"
+description = "Cluster Radar module 1: TLS certificate check for Ingress and Gateway API hosts (spec 20)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cryptography>=42",
+    "kubernetes>=31",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+cert-check = "cert_check.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cert_check"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
