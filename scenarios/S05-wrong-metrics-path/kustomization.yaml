@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S05: Porucha: monitor ma `path: /metric`, aplikace vraci 404.
+namespace: scn-05
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+
+patches:
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+      name: podinfo
+    patch: |-
+      - op: replace
+        path: /spec/endpoints/0/path
+        value: /metric

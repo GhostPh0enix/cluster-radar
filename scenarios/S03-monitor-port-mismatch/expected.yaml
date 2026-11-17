@@ -1,0 +1,5 @@
+id: S03
+set: test
+question: "Ze služby podinfo v namespace scn-03 nechodí metriky. Proč?"
+root_cause: monitor_port_mismatch
+scrape_check_first_fail: SC4

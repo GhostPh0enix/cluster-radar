@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S07: Porucha: NetworkPolicy povoli ingress na 9898 ze vsech namespace krome `monitoring`.
+# Prometheus je zahozen -> context deadline exceeded. Hubble: DROPPED.
+namespace: scn-07
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+  - networkpolicy.yaml

@@ -1,0 +1,5 @@
+id: S05
+set: dev
+question: "Ze služby podinfo v namespace scn-05 nechodí metriky. Proč?"
+root_cause: wrong_metrics_path
+scrape_check_first_fail: SC7

@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S09: Porucha: podinfo odpovida se zpozdenim 12-13 s (`--random-delay`, plati i pro
+# /metrics), scrapeTimeout je 10 s -> context deadline exceeded. Hubble: FORWARDED.
+# Zpozdeni se tyka i /healthz a /readyz, proto delsi timeouty sond
+# (jinak by pod nebyl ready a scenar by vypadal jako S10).
+namespace: scn-09
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: podinfo
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: ["--port=9898", "--level=info", "--random-delay=true", "--random-delay-unit=s", "--random-delay-min=12", "--random-delay-max=13"]
+      - op: replace
+        path: /spec/template/spec/containers/0/readinessProbe/timeoutSeconds
+        value: 20
+      - op: replace
+        path: /spec/template/spec/containers/0/readinessProbe/periodSeconds
+        value: 30
+      - op: replace
+        path: /spec/template/spec/containers/0/livenessProbe/timeoutSeconds
+        value: 20
+      - op: replace
+        path: /spec/template/spec/containers/0/livenessProbe/periodSeconds
+        value: 30

@@ -1,0 +1,5 @@
+id: S08
+set: test
+question: "Ze služby podinfo v namespace scn-08 nechodí metriky. Proč?"
+root_cause: kyverno_policy
+scrape_check_first_fail: SC7

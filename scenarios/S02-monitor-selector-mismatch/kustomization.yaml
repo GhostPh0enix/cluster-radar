@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S02: Porucha: selector ServiceMonitoru `app: pod-info` neodpovida labelum Service.
+namespace: scn-02
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+
+patches:
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+      name: podinfo
+    patch: |-
+      - op: replace
+        path: /spec/selector/matchLabels/app
+        value: pod-info

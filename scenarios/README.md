@@ -1,0 +1,60 @@
+# Scénáře poruch
+
+Spec: [`docs/specs/31-scenare-poruch.md`](../docs/specs/31-scenare-poruch.md) · Issue #3
+
+11 scénářů se známou příčinou nefunkčního sběru metrik. Každý scénář je jeden namespace `scn-NN` s aplikací [podinfo](https://github.com/stefanprodan/podinfo) a jednou poruchou proti základu `_base/podinfo`.
+
+## Předpoklady
+
+Cluster z `hack/kind/up.sh` (spec 11): kube-prometheus-stack (release `kps`, namespace `monitoring`), Cilium + Hubble, Kyverno.
+
+## Použití
+
+```bash
+# všechny scénáře
+kubectl apply -k scenarios/
+
+# jeden scénář
+kubectl apply -k scenarios/S07-networkpolicy-drop
+
+# kontrola bez clusteru (jen sestavení YAML)
+kubectl kustomize scenarios/ > /dev/null
+
+# smazání
+kubectl delete -k scenarios/
+```
+
+Prometheus potřebuje 1–2 minuty, než nové targety načte a provede první scrape.
+
+## Scénáře
+
+| ID | Adresář | Sada | Porucha | `root_cause` | První fail porovnávače |
+|---|---|---|---|---|---|
+| S00 | `S00-baseline` | dev | žádná | `no_problem` | – |
+| S01 | `S01-no-servicemonitor` | dev | ServiceMonitor chybí | `no_scrape_config` | SC3 |
+| S02 | `S02-monitor-selector-mismatch` | dev | selector monitoru `app: pod-info` | `monitor_selector_mismatch` | SC3 |
+| S03 | `S03-monitor-port-mismatch` | test | monitor `port: metrics`, Service má jen `http` | `monitor_port_mismatch` | SC4 |
+| S04 | `S04-monitor-not-selected` | test | monitor bez labelu `release: kps` | `monitor_not_selected_by_prometheus` | SC5 |
+| S05 | `S05-wrong-metrics-path` | dev | monitor `path: /metric` → 404 | `wrong_metrics_path` | SC7 |
+| S06 | `S06-app-not-exposing-metrics` | test | Service a monitor na port 9797, kde nic neposlouchá | `app_not_exposing_metrics` | SC7 |
+| S07 | `S07-networkpolicy-drop` | dev | NetworkPolicy nepustí ns `monitoring` na 9898 | `network_policy_drop` | SC7 |
+| S08 | `S08-kyverno-default-deny` | test | Kyverno (generate) vytvoří default-deny NetworkPolicy | `kyverno_policy` | SC7 |
+| S09 | `S09-scrape-timeout` | dev | odpověď 12–13 s, `scrapeTimeout` 10 s | `scrape_timeout` | SC7 |
+| S10 | `S10-no-endpoints` | dev | selector Service `app: podinfo-v2` | `no_endpoints` | SC2 |
+
+Správná odpověď je v `expected.yaml` každého scénáře. **Sada `test` slouží jen k měření. Agenta na ní neladíme a její `expected.yaml` nedáváme agentovi.**
+
+## Poznámky k implementaci
+
+- **S06:** Service má navíc port `metrics` (9797 → 9797). Podinfo běží bez `--port-metrics`, takže na 9797 nic neposlouchá (connection refused). SC4 proto projde a první fail je SC7.
+- **S08:** Kyverno ClusterPolicy je cluster-scoped. Namespaced část je proto v `app/` a jen tam se nastavuje `namespace:`. Soubor `kyverno-rbac.yaml` dává Kyvernu právo vytvářet NetworkPolicy (přes agregační labely). Pokud ho Kyverno v clusteru už má, je soubor neškodný.
+- **S09:** `--random-delay` zpomalí všechny cesty podinfo včetně `/healthz` a `/readyz`. Scénář proto prodlužuje timeouty sond. Jinak by pod nebyl ready a scénář by vypadal jako S10.
+- Všechny namespace mají label `cluster-radar/scenario: "true"`. Hromadný úklid: `kubectl delete ns -l cluster-radar/scenario=true`.
+
+## Ověření (úkol v issue #3)
+
+U každého scénáře zkontrolovat:
+1. první `fail` porovnávače odpovídá tabulce (spec 30),
+2. Prometheus `/api/v1/targets` ukazuje očekávaný stav (u S05–S09 `lastError`),
+3. S07 a S08: `hubble observe --namespace scn-0X --verdict DROPPED` ukazuje zahozené flows z `monitoring`,
+4. S09: Hubble ukazuje `FORWARDED`.

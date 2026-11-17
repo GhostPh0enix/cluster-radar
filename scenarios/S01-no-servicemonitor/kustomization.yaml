@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S01: Porucha: ServiceMonitor chybi.
+namespace: scn-01
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+
+patches:
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+      name: podinfo
+    patch: |-
+      $patch: delete
+      apiVersion: monitoring.coreos.com/v1
+      kind: ServiceMonitor
+      metadata:
+        name: podinfo

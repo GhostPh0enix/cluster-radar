@@ -1,0 +1,5 @@
+id: S06
+set: test
+question: "Ze služby podinfo v namespace scn-06 nechodí metriky. Proč?"
+root_cause: app_not_exposing_metrics
+scrape_check_first_fail: SC7

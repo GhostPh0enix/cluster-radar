@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S06: Porucha: Service a monitor miri na port 9797 (`metrics`). Podinfo bezi bez
+# `--port-metrics`, na 9797 nic neposloucha -> connection refused.
+namespace: scn-06
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+
+patches:
+  - target:
+      version: v1
+      kind: Service
+      name: podinfo
+    patch: |-
+      - op: add
+        path: /spec/ports/-
+        value: {name: metrics, port: 9797, targetPort: 9797, protocol: TCP}
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+      name: podinfo
+    patch: |-
+      - op: replace
+        path: /spec/endpoints/0/port
+        value: metrics
