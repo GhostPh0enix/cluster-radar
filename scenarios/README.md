@@ -47,7 +47,7 @@ Správná odpověď je v `expected.yaml` každého scénáře. **Sada `test` slo
 ## Poznámky k implementaci
 
 - **S06:** Service má navíc port `metrics` (9797 → 9797). Podinfo běží bez `--port-metrics`, takže na 9797 nic neposlouchá (connection refused). SC4 proto projde a první fail je SC7.
-- **S08:** Kyverno ClusterPolicy je cluster-scoped. Namespaced část je proto v `app/` a jen tam se nastavuje `namespace:`. Soubor `kyverno-rbac.yaml` dává Kyvernu právo vytvářet NetworkPolicy (přes agregační labely). Pokud ho Kyverno v clusteru už má, je soubor neškodný.
+- **S08:** Kyverno GeneratingPolicy (Kyverno 1.20 už nepřijímá ClusterPolicy) je cluster-scoped. Namespaced část je proto v `app/` a jen tam se nastavuje `namespace:`. Soubor `kyverno-rbac.yaml` dává Kyvernu právo vytvářet NetworkPolicy (přes agregační labely). Pokud ho Kyverno v clusteru už má, je soubor neškodný.
 - **S09:** `--random-delay` zpomalí všechny cesty podinfo včetně `/healthz` a `/readyz`. Scénář proto prodlužuje timeouty sond. Jinak by pod nebyl ready a scénář by vypadal jako S10.
 - Všechny namespace mají label `cluster-radar/scenario: "true"`. Hromadný úklid: `kubectl delete ns -l cluster-radar/scenario=true`.
 
