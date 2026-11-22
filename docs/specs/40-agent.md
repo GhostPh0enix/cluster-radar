@@ -21,7 +21,7 @@
 | Zdroj | Povolené |
 |---|---|
 | Kubernetes | get resources, describe, get YAML, pod logs, events |
-| Prometheus | query, targets |
+| Prometheus | query (targets ne: bez filtru, příliš velký výstup) |
 | scrape-check | `scrape_check` |
 | hubble-mcp | `hubble_flows`, `hubble_drops` |
 | Cilium | jen čtecí (validace politik, detail endpointu) – volitelné |
@@ -36,7 +36,7 @@
 1. Z dotazu urči namespace a Service. Pokud nejsou jisté, polož jednu otázku a skonči.
 2. Zavolej `scrape_check`. Výsledek je vodítko, ne závěr.
 3. **Konfigurace:** Existuje monitor? Odpovídá selector, port, label `release`? Pokud ne, zjisti proč (chybí, překlep, Kyverno).
-4. **Prometheus:** Existuje target? `health`? `lastError`? Existují série?
+4. **Prometheus:** Existuje target (`up`)? Je down? `scrape_duration_seconds`? Existují série? (`lastError` dá až `scrape_check`, `prometheus_targets_tool` vrací celý cluster a přeteče kontext.)
 5. **Síť** (target down nebo chybí): `hubble_flows` z Promethea na pod:port za 5 min.
    - Žádné flows → Prometheus provoz nezkouší. Vrať se ke kroku 3.
    - DROPPED → najdi NetworkPolicy nebo CiliumNetworkPolicy. Zkontroluj labely `generate.kyverno.io/*` (politiku vytvořilo Kyverno).
