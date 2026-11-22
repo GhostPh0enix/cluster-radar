@@ -71,7 +71,7 @@ Zpět: stejně s `"haiku"`. Nebo změň `modelConfig` v `agent.yaml` a `kubectl 
 ## RBAC kagent-tools (zjištění)
 
 - Výchozí chart: ClusterRole `<fullname>-cluster-admin-role` s `*` na `*` (vč. secrets), vazba `<fullname>-cluster-admin-rolebinding`. ServiceAccount `kagent-tools` (release `kagent`). Z research, neověřeno na clusteru.
-- Proto agent používá druhou instanci `kagent-tools-ro` (`kagent-tools-ro.yaml`): vlastní SA, ClusterRole get/list/watch s vyjmenovanými zdroji bez `secrets` a bez `pods/exec`, příznak `--read-only`, jen balíky `k8s,prometheus`.
+- Proto agent používá druhou instanci `kagent-tools-ro` (`kagent-tools-ro.yaml`): vlastní SA, ClusterRole get/list/watch s vyjmenovanými zdroji bez `secrets` a bez `pods/exec`, jen balíky `k8s,prometheus`. Bez příznaku `--read-only`: ten v kagent-tools 0.2.1/0.3.1 odebere všechny `k8s_*` nástroje (ověřeno 22. 11.). Zápis blokuje RBAC + whitelist.
 - Alternativa: Helm `rbac.readOnly=true` + `tools.args={--read-only}`. Read role nemá CRD (monitory, Cilium, Kyverno) a nodes, bylo by nutné `rbac.additionalRules`.
 - Vestavěná instance zůstává s cluster-admin pro ostatní vestavěné agenty. Doporučení Jakubovi: v `hack/kind/values/` nasadit `rbac.readOnly=true`, nebo vestavěné agenty vypnout.
 - Cilium nástroje: potřebují `pods/exec` (zápisové oprávnění), proto vypnuté.
@@ -81,7 +81,7 @@ Zpět: stejně s `"haiku"`. Nebo změň `modelConfig` v `agent.yaml` a `kubectl 
 - Že se Kagent v0.10.x na kind/cloud instaluje a CRD odpovídají v1alpha2
 - Pole CRD v1alpha2 jsou z GitHub zdrojů v0.10.6, ne z živého CRD
 - Existence modelů `claude-haiku-5-5`, `claude-sonnet-5-5` (podle spec) v Anthropic API
-- Image `ghcr.io/kagent-dev/kagent/tools:0.3.1` (tag s `v` nebo bez), příznaky `--tools`, `--read-only`, `--port`, probe `/health`
+- Image `ghcr.io/kagent-dev/kagent/tools:0.2.1` (verze z Kagent 0.10.0 na clusteru), příznaky `--tools`, `--port` ověřeny lokálně (`--help`, `tools/list`)
 - Názvy Service: `scrape-check`, `hubble-mcp` (cluster-radar), `kps-kube-prometheus-stack-prometheus` (monitoring, ověřeno na clusteru 22. 11.), `kagent-controller`, `kagent-ui`
 - Namespace `cluster-radar`: chová se cross-namespace RemoteMCPServer bez `allowedNamespaces` (server je v `kagent`, cíl jen URL, mělo by být bez omezení)
 - Že `k8s_*` nástroje bez `kubectl` oprávnění na `secrets` selžou čitelnou chybou (agent musí zvládnout)
