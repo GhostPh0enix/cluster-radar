@@ -72,10 +72,13 @@ spec:
       serviceAccountName: kagent-tools-ro
       containers:
         - name: tools
-          image: ghcr.io/kagent-dev/kagent/tools:0.3.1
+          # Stejná verze, jakou instaluje Kagent 0.10.0 (ověřeno na clusteru 22. 11.). 0.3.x má jiný entrypoint.
+          image: ghcr.io/kagent-dev/kagent/tools:0.2.1
           command: ["/tool-server"]
-          # --read-only odebere mutující nástroje (k8s, cilium, helm, ...)
-          args: ["--port", "8084", "--tools", "k8s,prometheus", "--read-only"]
+          # BEZ --read-only: v kagent-tools 0.2.1 i 0.3.1 tento příznak odebere VŠECHNY k8s_* nástroje
+          # (ověřeno tools/list 22. 11.). Čtecí režim zajišťuje RBAC výše (jen get/list/watch, bez secrets
+          # a pods/exec) a whitelist toolNames v agent.yaml.
+          args: ["--port", "8084", "--tools", "k8s,prometheus"]
           env:
             - name: PROMETHEUS_URL
               value: http://kps-kube-prometheus-stack-prometheus.monitoring:9090

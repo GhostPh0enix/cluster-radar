@@ -1,6 +1,6 @@
 # Nástroje agenta scrape-investigator
 
-Zdroj názvů: kagent-tools v0.3.1 (GitHub, `pkg/*`) + spec 41 a 30. Nic nebylo ověřeno na živém clusteru.
+Zdroj názvů: `tools/list` z image `ghcr.io/kagent-dev/kagent/tools:0.2.1` (verze z Kagent 0.10.0, ověřeno 22. 11.) + spec 41 a 30.
 
 ## Povolené (whitelist v `agent.yaml`)
 
@@ -24,7 +24,7 @@ Vše s: apply, create, patch, delete, scale, exec, install, upgrade, rollout, to
 - Grafana: nepoužívat
 - `prometheus_query_range_tool`, `prometheus_label_names_tool`, `prometheus_promql_tool`: čtecí, ale mimo spec, nepovoleny
 
-Druhá obrana: `kagent-tools-ro` běží s `--read-only` a RBAC jen get/list/watch bez `secrets`.
+Druhá obrana: RBAC `kagent-tools-ro` jen get/list/watch bez `secrets` a `pods/exec`. Příznak `--read-only` se nepoužívá, protože v 0.2.1 odebere i čtecí `k8s_*` nástroje.
 
 ## Ověřit proti nainstalované verzi
 
@@ -36,7 +36,7 @@ Druhá obrana: `kagent-tools-ro` běží s `--read-only` a RBAC jen get/list/wat
 - [ ] Vestavěná instance: `kubectl -n kagent get clusterrole,clusterrolebinding | grep tools`; `kubectl get clusterrole <jméno> -o yaml` (zápis? `"*"`?)
 - [ ] ServiceAccount vestavěných tools: `kubectl -n kagent get deploy kagent-tools -o jsonpath='{.spec.template.spec.serviceAccountName}'`
 - [ ] Oprávnění ro instance: `kubectl auth can-i get secrets --as=system:serviceaccount:kagent:kagent-tools-ro -A` (musí být `no`), `... create pods/exec ...` (musí být `no`)
-- [ ] `kubectl -n kagent get pod -l app.kubernetes.io/name=kagent-tools-ro` Running (image tag `0.3.1` vs `v0.3.1`, příznaky `--tools`, `--read-only`, `--port`)
+- [ ] `kubectl -n kagent get pod -l app.kubernetes.io/name=kagent-tools-ro` Running (image `0.2.1`)
 - [ ] Skutečné URL a porty: `kubectl -n cluster-radar get svc` (názvy `scrape-check`, `hubble-mcp`, port 8080)
 - [ ] Prometheus Service: `kubectl -n monitoring get svc` (URL v `PROMETHEUS_URL` v `kagent-tools-ro.yaml` a v `scrape-check`)
 - [ ] Názvy tooly serverů `scrape_check`, `hubble_flows`, `hubble_drops` odpovídají implementaci (spec 30, 41)
