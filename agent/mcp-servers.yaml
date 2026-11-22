@@ -1,5 +1,5 @@
 # MCP servery aplikací z namespace cluster-radar (streamable HTTP, port 8080).
-apiVersion: api.kagent.dev/v1alpha3
+apiVersion: kagent.dev/v1alpha2
 kind: RemoteMCPServer
 metadata:
   name: scrape-check
@@ -11,7 +11,7 @@ spec:
   timeout: 30s
   sseReadTimeout: 5m0s
 ---
-apiVersion: api.kagent.dev/v1alpha3
+apiVersion: kagent.dev/v1alpha2
 kind: RemoteMCPServer
 metadata:
   name: hubble-mcp

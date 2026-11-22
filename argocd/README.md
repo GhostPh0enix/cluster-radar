@@ -6,7 +6,7 @@ argocd/
   apps/
     cluster-radar.yaml          wave 0  deploy/chart, values.yaml           -> ns cluster-radar (cert-check, hubble-mcp, scrape-check)
     cluster-radar-web.yaml      wave 1  deploy/chart, + values-web.yaml     -> ns cluster-radar (web backend, frontend, HTTPRoute)
-    cluster-radar-agent.yaml    wave 2  agent/*.yaml                        -> ns kagent (Kagent v1 zdroje, kagent-tools-ro)
+    cluster-radar-agent.yaml    wave 2  agent/*.yaml                        -> ns kagent (Kagent v0.10 zdroje, kagent-tools-ro)
     cluster-radar-scenarios.yaml wave 3 scenarios/ (kustomize)              -> ns scn-00 … scn-10
 ```
 
@@ -22,7 +22,7 @@ kubectl apply -f argocd/root.yaml
 
 ## Předpoklady z infra repa (spec 10)
 
-- ArgoCD, kube-prometheus-stack (release `kps`), Gateway API, Cilium + Hubble Relay, Kyverno, Kagent v1 (CRD + controller).
+- ArgoCD, kube-prometheus-stack (release `kps`), Gateway API, Cilium + Hubble Relay, Kyverno, Kagent v0.10.x (CRD kagent.dev/v1alpha2 + controller).
 - Repo musí být pro ArgoCD čitelné (veřejné, nebo repo credentials v ArgoCD).
 - **Sync waves mezi Application** fungují jen s health checkem pro `argoproj.io/Application`, který ArgoCD od 1.8
   ve výchozím stavu nemá. Do `argocd-cm` (infra repo) přidat:

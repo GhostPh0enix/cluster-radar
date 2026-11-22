@@ -45,7 +45,7 @@ Pokud nikdo nebude mít čas: agent se v demu ovládá přes Kagent UI. Modul 1 
 ## Úkoly
 
 - [ ] Backend (endpointy, Basic auth, SQLite)
-- [ ] Volání agenta přes A2A: Kagent v1 `POST http://kagent-controller.kagent.svc:8083/agents/kagent/scrape-investigator`, hlavička `A2A-Version: 1.0` (viz `agent/README.md`)
+- [ ] Volání agenta přes A2A (ověř přesnou URL v dokumentaci Kagentu)
 - [ ] Stránka Certifikáty
 - [ ] Stránka Sběr metrik
 - [ ] Dockerfile, README

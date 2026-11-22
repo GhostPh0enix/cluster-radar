@@ -1,4 +1,4 @@
-# Druhá instance kagent-tools jen pro čtení (vlastní SA, bez secrets a pods/exec), nezávislá na Helm values vestavěné instance.
+# Druhá instance kagent-tools jen pro čtení. Vestavěná instance běží s cluster-admin (výchozí chart).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -72,8 +72,7 @@ spec:
       serviceAccountName: kagent-tools-ro
       containers:
         - name: tools
-          # Verze kagent-tools, kterou přináší Kagent v1.0.x (subchart 0.3.0).
-          image: ghcr.io/kagent-dev/kagent/tools:0.3.0
+          image: ghcr.io/kagent-dev/kagent/tools:0.3.1
           command: ["/tool-server"]
           # --read-only odebere mutující nástroje (k8s, cilium, helm, ...)
           args: ["--port", "8084", "--tools", "k8s,prometheus", "--read-only"]
@@ -118,7 +117,7 @@ spec:
       port: 8084
       targetPort: http
 ---
-apiVersion: api.kagent.dev/v1alpha3
+apiVersion: kagent.dev/v1alpha2
 kind: RemoteMCPServer
 metadata:
   name: kagent-tools-ro

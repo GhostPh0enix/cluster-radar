@@ -97,8 +97,8 @@ components:
     kubeApi: false
     env:
       CERT_CHECK_URL: http://cert-check.cluster-radar.svc:8080
-      # Kagent v1 A2A (JSON-RPC) agenta scrape-investigator, hlavička A2A-Version: 1.0 (viz agent/README.md).
-      KAGENT_A2A_URL: http://kagent-controller.kagent.svc:8083/agents/kagent/scrape-investigator
+      # Kagent v0.10 A2A endpoint agenta scrape-investigator (viz agent/README.md).
+      KAGENT_A2A_URL: http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator
       # cert-check README: běh může trvat desítky sekund.
       CERT_CHECK_TIMEOUT_S: "60"
       DB_PATH: /data/radar.db

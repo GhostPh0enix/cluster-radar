@@ -28,7 +28,7 @@
 | Loki + Alloy | Logy všech podů do Loki | V Grafaně jdou logy z `cluster-radar` |
 | Grafana | Součást kps. Datasource Prometheus a Loki. | |
 | Kyverno | Nainstalované. Bez vlastních politik (politiky přidají jen scénáře). | |
-| Kagent + kagent-tools | Kagent v1.0.x + Agent Substrate (K8s 1.37+, PostgreSQL 15+, objektové úložiště), namespace `kagent`, vestavěné tools `--read-only` + `rbac.readOnly` | Agent ze spec 40 odpovídá |
+| Kagent + kagent-tools | Kagent v0.10.x (CRD `kagent.dev/v1alpha2`), namespace `kagent`, vestavěné tools `--read-only` + `rbac.readOnly` | Agent ze spec 40 odpovídá |
 | Registry | GitLab Container Registry (návrh, viz otevřené otázky) | Pull image bez přihlašovacích údajů |
 
 ## Tajné údaje
