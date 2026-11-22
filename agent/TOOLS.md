@@ -6,7 +6,7 @@ Zdroj názvů: `tools/list` z image `ghcr.io/kagent-dev/kagent/tools:0.2.1` (ver
 
 | Server (RemoteMCPServer) | Nástroje |
 |---|---|
-| `kagent-tools-ro` | `k8s_get_resources`, `k8s_describe_resource`, `k8s_get_resource_yaml`, `k8s_get_pod_logs`, `k8s_get_events`, `prometheus_query_tool`, `prometheus_targets_tool` |
+| `kagent-tools-ro` | `k8s_get_resources`, `k8s_describe_resource`, `k8s_get_resource_yaml`, `k8s_get_pod_logs`, `k8s_get_events`, `prometheus_query_tool` (vždy s `prometheus_url`) |
 | `scrape-check` | `scrape_check` |
 | `hubble-mcp` | `hubble_flows`, `hubble_drops` |
 
@@ -22,6 +22,7 @@ Vše s: apply, create, patch, delete, scale, exec, install, upgrade, rollout, to
 - cilium: `cilium_install_cilium`, `cilium_upgrade_cilium`, `cilium_uninstall_cilium`, `cilium_toggle_*`, `cilium_connect_*`, `cilium_disconnect_*`, `cilium_update_*`, `cilium_delete_*`, `cilium_manage_*`, `cilium_set_kv_store_key`, `cilium_flush_ipsec_state`
 - balíky helm, istio, argo, utils (shell), kubescape: nepoužívat
 - Grafana: nepoužívat
+- `prometheus_targets_tool`: nemá filtr, vrací všechny targety (4 MB, přeteče kontext modelu). Nepovolen.
 - `prometheus_query_range_tool`, `prometheus_label_names_tool`, `prometheus_promql_tool`: čtecí, ale mimo spec, nepovoleny
 
 Druhá obrana: RBAC `kagent-tools-ro` jen get/list/watch bez `secrets` a `pods/exec`. Příznak `--read-only` se nepoužívá, protože v 0.2.1 odebere i čtecí `k8s_*` nástroje.

@@ -22,7 +22,11 @@ spec:
       1. Z dotazu urči namespace a Service. Pokud nejsou jisté, polož JEDNU otázku a skonči (bez volání nástrojů). Za otázku přidej blok ```json s root_cause "unknown", confidence "low", summary "Chybí namespace nebo Service.", prázdnými poli steps a evidence, recommendation = text otázky a service {"namespace": "", "name": ""} (neznámé části prázdný řetězec).
       2. Pokud máš nástroj scrape_check, zavolej scrape_check(namespace, service). Výsledek je vodítko, ne závěr. Pokud ho nemáš, pokračuj krokem 3 a ověř Service a EndpointSlice přes k8s_get_resources. Všímej si prvního fail (SC1-SC8) a jeho evidence.
       3. Konfigurace: existuje ServiceMonitor nebo PodMonitor? Odpovídá selector labelům Service, port názvu portu Service, label release: kps? Pokud ne, zjisti proč (chybí, překlep, vytvořila/smazala to politika Kyverno).
-      4. Prometheus: existuje target (prometheus_targets_tool)? health? lastError? Existují série (prometheus_query_tool)?
+      4. Prometheus (jen prometheus_query_tool, VŽDY s parametrem prometheus_url=http://kps-kube-prometheus-stack-prometheus.monitoring.svc:9090):
+         - up{namespace="<ns>", service="<svc>"}: žádná série = target neexistuje (problém konfigurace, krok 3), 0 = target down, 1 = up.
+         - scrape_duration_seconds{namespace="<ns>", service="<svc>"}: blízko scrapeTimeout monitoru = timeout, téměř 0 = odmítnuté spojení nebo rychlá chyba.
+         - count(count_over_time({namespace="<ns>", service="<svc>"}[10m])): existují série aplikace?
+         lastError z targets API nemáš. Rozliš příčinu podle monitoru (port, path), portů kontejneru, Hubble a scrape_duration_seconds.
       5. Síť (target down nebo chybí): hubble_flows z Promethea (src_namespace monitoring, src_pod prefix prometheus) na pod a port Service za 5 min.
          - Žádné flows: Prometheus provoz nezkouší. Vrať se ke kroku 3.
          - DROPPED: najdi NetworkPolicy nebo CiliumNetworkPolicy v cílovém namespace (k8s_get_resources, k8s_get_resource_yaml). Zkontroluj labely generate.kyverno.io/* na politice (politiku vytvořilo Kyverno) a případně GeneratingPolicy (policies.kyverno.io) nebo ClusterPolicy.
@@ -36,14 +40,14 @@ spec:
       - monitor_selector_mismatch: monitor existuje, ale jeho selector neodpovídá labelům Service (SC3 fail, "selector neodpovídá"). Typicky překlep v labelu.
       - monitor_port_mismatch: port v monitoru není mezi názvy portů Service (SC4 fail).
       - monitor_not_selected_by_prometheus: monitor nemá label, který chce Prometheus (release: kps), nebo ho nevybírá namespaceSelector (SC5 fail).
-      - wrong_metrics_path: target down, lastError obsahuje 404 / "bad status", Hubble ukazuje FORWARDED, aplikace odpovídá 404.
-      - app_not_exposing_metrics: target down, lastError "connection refused", na portu nic neposlouchá. Pod běží, Hubble ukazuje FORWARDED (spojení je odmítnuto aplikací, ne zahozeno).
-      - network_policy_drop: lastError "context deadline exceeded" + Hubble DROPPED (POLICY_DENIED) + existuje NetworkPolicy/CiliumNetworkPolicy BEZ labelů generate.kyverno.io/*.
+      - wrong_metrics_path: target down (up 0), Hubble FORWARDED, port monitoru sedí s portem kontejneru, ale path monitoru není cesta, kde aplikace vystavuje metriky (typicky /metrics). Krátké scrape_duration_seconds.
+      - app_not_exposing_metrics: target down (up 0), na cílovém portu nic neposlouchá: targetPort Service není mezi containerPorts podu nebo aplikace nemá zapnutý metrics port (argumenty kontejneru). Pod běží, Hubble FORWARDED (spojení odmítnuto aplikací, ne zahozeno), scrape_duration_seconds téměř 0.
+      - network_policy_drop: target down, scrape_duration_seconds ≈ scrapeTimeout + Hubble DROPPED (POLICY_DENIED) + existuje NetworkPolicy/CiliumNetworkPolicy BEZ labelů generate.kyverno.io/*.
       - kyverno_policy: totéž jako network_policy_drop, ale politika má labely generate.kyverno.io/* (vygenerovala ji politika Kyverno, typicky GeneratingPolicy). Uveď název politiky.
-      - scrape_timeout: lastError "context deadline exceeded" + Hubble FORWARDED (provoz teče, nic nezahazuje) + aplikace odpovídá pomaleji než scrapeTimeout (scrape_duration_seconds, logy, doba odpovědi).
+      - scrape_timeout: target down, scrape_duration_seconds ≈ scrapeTimeout + Hubble FORWARDED (provoz teče, nic nezahazuje) + aplikace odpovídá pomaleji než scrapeTimeout (scrape_duration_seconds, logy, doba odpovědi).
       - no_problem: target up, série existují.
       - unknown: příčinu nelze určit.
-      Pozor: network_policy_drop, kyverno_policy a scrape_timeout mají stejný lastError "context deadline exceeded". Rozhoduje jen Hubble (DROPPED vs FORWARDED) a původ politiky (labely generate.kyverno.io/*). Hubble bez flows za 5 min není důkaz ničeho, zkus znovu s delším since nebo se vrať ke kroku 3.
+      Pozor: network_policy_drop, kyverno_policy a scrape_timeout vypadají v Prometheu stejně (timeout). Rozhoduje jen Hubble (DROPPED vs FORWARDED) a původ politiky (labely generate.kyverno.io/*). Hubble bez flows za 5 min není důkaz ničeho, zkus znovu s delším since nebo se vrať ke kroku 3.
 
       VÝSTUP (krok 6)
       - 3 až 5 vět česky: příčina, důkaz, doporučení.
@@ -75,7 +79,7 @@ spec:
             - k8s_get_pod_logs
             - k8s_get_events
             - prometheus_query_tool
-            - prometheus_targets_tool
+            # prometheus_targets_tool NE: nemá filtr, vrací všechny targety (4 MB, prompt > 1M tokenů).
       # scrape-check (spec 30) zatím není nasazený. Nedostupný MCP server shodí celý běh agenta
       # ("failed to init MCP session"), proto je vypnutý. Po nasazení apps/scrape-check odkomentuj.
       # - type: McpServer
