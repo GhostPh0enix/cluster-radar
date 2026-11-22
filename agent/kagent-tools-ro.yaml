@@ -1,0 +1,130 @@
+# Druhá instance kagent-tools jen pro čtení. Vestavěná instance běží s cluster-admin (výchozí chart).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kagent-tools-ro
+  namespace: kagent
+---
+# Jen get/list/watch, výčet zdrojů bez wildcardu. Záměrně BEZ secrets a bez pods/exec.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kagent-tools-ro
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, endpoints, namespaces, events]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [events.k8s.io]
+    resources: [events]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [monitoring.coreos.com]
+    resources: [servicemonitors, podmonitors, prometheuses, prometheusrules]
+    verbs: [get, list, watch]
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies, ciliumclusterwidenetworkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [kyverno.io]
+    resources: [clusterpolicies, policies]
+    verbs: [get, list, watch]
+  - apiGroups: [wgpolicyk8s.io]
+    resources: [policyreports, clusterpolicyreports]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kagent-tools-ro
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kagent-tools-ro
+subjects:
+  - kind: ServiceAccount
+    name: kagent-tools-ro
+    namespace: kagent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kagent-tools-ro
+  namespace: kagent
+  labels:
+    app.kubernetes.io/name: kagent-tools-ro
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kagent-tools-ro
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kagent-tools-ro
+    spec:
+      serviceAccountName: kagent-tools-ro
+      containers:
+        - name: tools
+          image: ghcr.io/kagent-dev/kagent/tools:0.3.1
+          command: ["/tool-server"]
+          # --read-only odebere mutující nástroje (k8s, cilium, helm, ...)
+          args: ["--port", "8084", "--tools", "k8s,prometheus", "--read-only"]
+          env:
+            - name: PROMETHEUS_URL
+              value: http://kps-prometheus.monitoring:9090
+            - name: KAGENT_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: http
+              containerPort: 8084
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kagent-tools-ro
+  namespace: kagent
+spec:
+  selector:
+    app.kubernetes.io/name: kagent-tools-ro
+  ports:
+    - name: http
+      port: 8084
+      targetPort: http
+---
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: kagent-tools-ro
+  namespace: kagent
+spec:
+  description: kagent-tools jen pro čtení (k8s, prometheus), bez secrets
+  url: http://kagent-tools-ro.kagent.svc.cluster.local:8084/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 30s
+  sseReadTimeout: 5m0s
