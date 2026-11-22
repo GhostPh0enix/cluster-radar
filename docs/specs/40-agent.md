@@ -9,9 +9,13 @@
 | Soubor | Obsah |
 |---|---|
 | `modelconfig.yaml` | ModelConfig `sonnet` (`claude-sonnet-5-5`), `haiku` (`claude-haiku-5-5`). Secret `kagent-anthropic`. |
-| `agent.yaml` | Agent `scrape-investigator`, namespace `kagent` |
+| `agent.yaml` | Harness + AgentTemplate + Agent `scrape-investigator`, namespace `kagent` |
 | `mcp-servers.yaml` | RemoteMCPServer `scrape-check` a `hubble-mcp` |
+| `kagent-tools-ro.yaml` | Instance kagent-tools jen pro čtení + RemoteMCPServer `kagent-tools-ro` |
 | `TOOLS.md` | Přesné názvy povolených nástrojů z nainstalované verze Kagentu |
+
+**Verze:** Kagent v1.0.x, API `api.kagent.dev/v1alpha3` (rozhodnutí 22. 11.). v1 vyžaduje Agent Substrate
+(Kubernetes 1.37+, PostgreSQL, objektové úložiště), viz `agent/README.md` a spec 10/11.
 
 ## Nástroje (whitelist)
 
@@ -53,7 +57,7 @@ Limit klíče je 100 USD. Ladění s Haiku. Sonnet jen na měření (spec 31) a 
 
 ## Hotovo, když
 
-- [ ] Agent běží lokálně na kind (`up.sh --with-kagent`), postup v `agent/README.md`
+- [ ] Agent běží lokálně na kind (`up.sh --with-kagent`, Kagent v1 + Substrate), postup v `agent/README.md`
 - [ ] V `agent.yaml` není žádný zakázaný nástroj
 - [ ] Každá odpověď obsahuje platný JSON diagnózy
 - [ ] Sada `dev` se Sonnetem: správná `root_cause` v min. 6 ze 7 scénářů

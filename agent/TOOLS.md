@@ -1,8 +1,8 @@
 # Nástroje agenta scrape-investigator
 
-Zdroj názvů: kagent-tools v0.3.1 (GitHub, `pkg/*`) + spec 41 a 30. Nic nebylo ověřeno na živém clusteru.
+Zdroj názvů: kagent-tools v0.3.0 (verze v Kagent v1.0.x; `reference/tools-ecosystem.md` v docs v1) + spec 41 a 30. Nic nebylo ověřeno na živém clusteru.
 
-## Povolené (whitelist v `agent.yaml`)
+## Povolené (whitelist v `agent.yaml`, AgentTemplate `spec.tools[].mcp.tools`)
 
 | Server (RemoteMCPServer) | Nástroje |
 |---|---|
@@ -28,15 +28,14 @@ Druhá obrana: `kagent-tools-ro` běží s `--read-only` a RBAC jen get/list/wat
 
 ## Ověřit proti nainstalované verzi
 
-- [ ] Verze Kagentu a CRD: `kubectl get crd | grep kagent` (hledej `kagent.dev` = v1alpha2, nebo `api.kagent.dev` = v1alpha3)
+- [ ] Verze Kagentu a CRD: `kubectl get crd | grep api.kagent.dev` (musí být v1alpha3: agents, agenttemplates, harnesses, modelconfigs, remotemcpservers)
 - [ ] `kubectl -n kagent get deploy,svc,sa`
 - [ ] Skutečné názvy nástrojů: `kubectl -n kagent get remotemcpserver kagent-tools-ro -o yaml` (v `status` jsou `discoveredTools`, pokud je verze vyplňuje)
-- [ ] Totéž přes CLI: `kagent get tool` (případně `kagent get tools`), názvy musí přesně sedět na whitelist
-- [ ] Stav agenta: `kubectl -n kagent get agent scrape-investigator -o yaml` (`Accepted`/`Ready` podmínky, chyba o neexistujícím toolName)
+- [ ] Stav agenta: `kubectl -n kagent get agent,agenttemplate,harness scrape-investigator -o yaml` (podmínky Ready, chyba o neexistujícím nástroji)
 - [ ] Vestavěná instance: `kubectl -n kagent get clusterrole,clusterrolebinding | grep tools`; `kubectl get clusterrole <jméno> -o yaml` (zápis? `"*"`?)
 - [ ] ServiceAccount vestavěných tools: `kubectl -n kagent get deploy kagent-tools -o jsonpath='{.spec.template.spec.serviceAccountName}'`
 - [ ] Oprávnění ro instance: `kubectl auth can-i get secrets --as=system:serviceaccount:kagent:kagent-tools-ro -A` (musí být `no`), `... create pods/exec ...` (musí být `no`)
-- [ ] `kubectl -n kagent get pod -l app.kubernetes.io/name=kagent-tools-ro` Running (image tag `0.3.1` vs `v0.3.1`, příznaky `--tools`, `--read-only`, `--port`)
+- [ ] `kubectl -n kagent get pod -l app.kubernetes.io/name=kagent-tools-ro` Running (image tag `0.3.0`, příznaky `--tools`, `--read-only`, `--port`, health `/health`)
 - [ ] Skutečné URL a porty: `kubectl -n cluster-radar get svc` (názvy `scrape-check`, `hubble-mcp`, port 8080)
 - [ ] Prometheus Service: `kubectl -n monitoring get svc` (URL v `PROMETHEUS_URL` v `kagent-tools-ro.yaml` a v `scrape-check`)
 - [ ] Názvy tooly serverů `scrape_check`, `hubble_flows`, `hubble_drops` odpovídají implementaci (spec 30, 41)
