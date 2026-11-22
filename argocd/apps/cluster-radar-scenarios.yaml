@@ -1,8 +1,12 @@
+# Scénáře poruch S00–S10 (spec 31). Každý scénář má vlastní namespace scn-NN (v manifestech).
+# Wave 3: měření agenta dává smysl až po nasazení agenta. Scénáře závisí jen na infra (kps, Kyverno, Cilium).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: cluster-radar-scenarios
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   project: default
   source:
@@ -17,4 +21,6 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
-      - CreateNamespace=true
+      # ServiceMonitor (kps) a ClusterPolicy (Kyverno) jsou CRD z infra repa.
+      - SkipDryRunOnMissingResource=true
+  # NetworkPolicy default-deny-ingress v scn-08 vytváří Kyverno (generate), ArgoCD ji nespravuje.

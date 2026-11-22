@@ -23,12 +23,12 @@
 | Tetragon | Nainstalovaný. Projekt ho nepoužívá. | Pody běží |
 | Gateway API | Implementace: Cilium nebo Envoy Gateway (rozhodne Jakub) | HTTPRoute na `radar.<doména>` odpovídá |
 | cert-manager | ClusterIssuer Let's Encrypt, DNS01 přes Cloudflare token | Certifikát pro `radar.<doména>` je Ready |
-| ArgoCD | Application `cluster-radar` → `deploy/chart`. Application `cluster-radar-scenarios` → `scenarios/`. | Obě Synced |
+| ArgoCD | App of apps `cluster-radar-root` → `argocd/apps/`: `cluster-radar`, `cluster-radar-web` (`deploy/chart`), `cluster-radar-agent` (`agent/`), `cluster-radar-scenarios` (`scenarios/`). Health check pro `Application` v `argocd-cm` (viz `argocd/README.md`). | Všechny Synced |
 | kube-prometheus-stack | Helm release **`kps`**, namespace `monitoring`. Výchozí selektory: Prometheus vybírá monitory s labelem `release: kps`. | Scénář S04 závisí na tomto labelu |
 | Loki + Alloy | Logy všech podů do Loki | V Grafaně jdou logy z `cluster-radar` |
 | Grafana | Součást kps. Datasource Prometheus a Loki. | |
 | Kyverno | Nainstalované. Bez vlastních politik (politiky přidají jen scénáře). | |
-| Kagent + kagent-tools | Namespace `kagent` | Agent ze spec 40 odpovídá |
+| Kagent + kagent-tools | Kagent v1.0.x + Agent Substrate (K8s 1.37+, PostgreSQL 15+, objektové úložiště), namespace `kagent`, vestavěné tools `--read-only` + `rbac.readOnly` | Agent ze spec 40 odpovídá |
 | Registry | GitLab Container Registry (návrh, viz otevřené otázky) | Pull image bez přihlašovacích údajů |
 
 ## Tajné údaje
@@ -46,7 +46,7 @@ kubectl -n cert-manager create secret generic cloudflare-token --from-literal ap
 - [ ] Talos cluster v OpenStacku
 - [ ] Cilium, Hubble, Tetragon
 - [ ] Gateway API + cert-manager + Cloudflare
-- [ ] ArgoCD + 2 Applications
+- [ ] ArgoCD + app of apps (`kubectl apply -f argocd/root.yaml`)
 - [ ] kps, Loki, Alloy, Grafana
 - [ ] Kyverno, Kagent
 - [ ] Helm chart `deploy/chart` (aplikace ze spec 20, 30, 41, 50 + PrometheusRule ze spec 20)

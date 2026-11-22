@@ -1,0 +1,31 @@
+# Agent (spec 40): Kagent ModelConfig, RemoteMCPServer, Agent a kagent-tools-ro z agent/ do namespace kagent.
+# Wave 2: až po aplikacích, na které RemoteMCPServer míří (hubble-mcp, scrape-check).
+# Předpoklad z infra repa: Kagent v1 (CRD + controller) a Secret kagent/kagent-anthropic (ručně, není v Gitu).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-radar-agent
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.com/Gh0stPh0enix/cluster-radar.git
+    targetRevision: main
+    path: agent
+    directory:
+      recurse: false
+      # README.md a TOOLS.md nejsou manifesty.
+      include: "*.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kagent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Namespace kagent vytváří instalace Kagentu v infra repu.
+      - CreateNamespace=false
+      - SkipDryRunOnMissingResource=true
