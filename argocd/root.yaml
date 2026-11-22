@@ -1,0 +1,23 @@
+# App of apps pro aplikační repo Cluster Radar. Jediný manifest, který se aplikuje ručně (jednou):
+#   kubectl apply -f argocd/root.yaml
+# Dál ArgoCD synchronizuje všechny Application z argocd/apps/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-radar-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.com/Gh0stPh0enix/cluster-radar.git
+    targetRevision: main
+    path: argocd/apps
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

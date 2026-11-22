@@ -1,0 +1,46 @@
+{{- /*
+Spec 50: veřejná adresa https://radar.<doména> přes HTTPRoute.
+Frontend jako samostatná komponenta: /api -> web-backend, / -> web-frontend.
+Frontend vypnutý: vše na web-backend (varianta spec 50 "jeden image", FastAPI servíruje i frontend).
+*/ -}}
+{{- $r := .Values.web.httpRoute }}
+{{- $be := .Values.components.webBackend }}
+{{- $fe := .Values.components.webFrontend }}
+{{- if and $r.enabled $be.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cluster-radar-web
+  labels:
+    {{- include "cr.labels" (dict "name" "web" "root" $) | nindent 4 }}
+spec:
+  parentRefs:
+    {{- toYaml (required "web.httpRoute.parentRefs je povinný" $r.parentRefs) | nindent 4 }}
+  hostnames:
+    - {{ required "web.httpRoute.hostname je povinný" $r.hostname | quote }}
+  rules:
+    {{- if $fe.enabled }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: {{ $be.name }}
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ $fe.name }}
+          port: 8080
+    {{- else }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ $be.name }}
+          port: 8080
+    {{- end }}
+{{- end }}

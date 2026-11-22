@@ -1,0 +1,53 @@
+# Sestaví image každé aplikace (každý adresář pod apps/ s Dockerfile) a nahraje je do
+# GitLab Container Registry. Jméno image: $CI_REGISTRY_IMAGE/<cesta-aplikace>:<git-sha>,
+# např. registry.gitlab.com/<skupina>/cluster-radar/cert-check:1a2b3c4d, a navíc tag :main.
+# (apps/web/backend se jmenuje web-backend).
+stages:
+  - build
+
+build-images:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - |
+      set -e
+      found=0
+      for dockerfile in $(find apps -name Dockerfile | sort); do
+        found=1
+        dir=$(dirname "$dockerfile")
+        name=$(echo "${dir#apps/}" | tr '/' '-')
+        image="$CI_REGISTRY_IMAGE/$name"
+        echo "== $name"
+        docker build -t "$image:$CI_COMMIT_SHORT_SHA" -t "$image:main" "$dir"
+        docker push "$image:$CI_COMMIT_SHORT_SHA"
+        # "main" = poslední build z hlavní větve (výchozí tag v deploy/chart/values.yaml).
+        docker push "$image:main"
+      done
+      [ "$found" = 1 ] || echo "Žádný apps/*/Dockerfile zatím neexistuje."
+  rules:
+    # Image se tvoří jen z hlavní větve. V merge requestech se jen ověří, že se sestaví (bez push).
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+build-check:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - |
+      set -e
+      for dockerfile in $(find apps -name Dockerfile | sort); do
+        dir=$(dirname "$dockerfile")
+        echo "== build $dir"
+        docker build "$dir"
+      done
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

@@ -10,8 +10,11 @@
 |---|---|
 | `modelconfig.yaml` | ModelConfig `sonnet` (`claude-sonnet-5-5`), `haiku` (`claude-haiku-5-5`). Secret `kagent-anthropic`. |
 | `agent.yaml` | Agent `scrape-investigator`, namespace `kagent` |
+| `kagent-tools-ro.yaml` | Instance kagent-tools jen pro čtení + RemoteMCPServer `kagent-tools-ro` |
 | `mcp-servers.yaml` | RemoteMCPServer `scrape-check` a `hubble-mcp` |
 | `TOOLS.md` | Přesné názvy povolených nástrojů z nainstalované verze Kagentu |
+
+**Verze:** Kagent v0.10.x, API `kagent.dev/v1alpha2` (rozhodnutí 22. 11.).
 
 ## Nástroje (whitelist)
 

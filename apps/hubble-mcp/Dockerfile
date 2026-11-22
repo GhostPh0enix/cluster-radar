@@ -1,5 +1,6 @@
 FROM python:3.12-slim-bookworm AS hubble
-ARG TARGETARCH
+# BuildKit sets TARGETARCH. Fallback for the legacy builder (no BuildKit).
+ARG TARGETARCH=amd64
 ARG HUBBLE_VERSION=v1.20.4
 ARG HUBBLE_SHA256_AMD64=78ed68bd56d244bf2691ae4ba186d78e87e6814df58573d6de6089d0e5d7ddd8
 ARG HUBBLE_SHA256_ARM64=cccecf20e204c0bcbb2635c5efc9672fea0e33a58d01f04e94324caddb572250
@@ -29,6 +30,6 @@ COPY src ./src
 RUN uv sync --frozen --no-dev
 RUN useradd --system --uid 10001 --no-create-home app
 USER 10001
-ENV HOME=/tmp
+ENV HOME=/tmp FASTMCP_LOG_ENABLED=false
 EXPOSE 8080
 CMD ["python", "-m", "hubble_mcp"]

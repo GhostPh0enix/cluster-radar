@@ -1,0 +1,33 @@
+# Jádro: cert-check, hubble-mcp, scrape-check (deploy/chart, values.yaml). Wave 0.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-radar
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.com/Gh0stPh0enix/cluster-radar.git
+    targetRevision: main
+    path: deploy/chart
+    helm:
+      releaseName: cluster-radar
+      valueFiles:
+        - values.yaml
+      # Připnutí image na konkrétní commit (měření, demo):
+      # parameters:
+      #   - name: global.imageTag
+      #     value: 1a2b3c4d
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-radar
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # ServiceMonitor, PrometheusRule (kps) a HTTPRoute (Gateway API) jsou CRD z infra repa.
+      - SkipDryRunOnMissingResource=true

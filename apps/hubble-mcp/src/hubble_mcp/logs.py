@@ -26,4 +26,10 @@ def setup() -> logging.Logger:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(logging.INFO)
+    # FastMCP and uvicorn may install their own (rich / plain-text) handlers. Send everything
+    # through the root JSON handler instead (spec 02: 1 line = 1 JSON object).
+    for name in ("fastmcp", "uvicorn", "uvicorn.error", "uvicorn.access"):
+        lg = logging.getLogger(name)
+        lg.handlers[:] = []
+        lg.propagate = True
     return logging.getLogger("hubble_mcp")

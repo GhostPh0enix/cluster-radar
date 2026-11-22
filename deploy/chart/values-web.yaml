@@ -1,0 +1,23 @@
+# ArgoCD Application cluster-radar-web: jen web (spec 50). Jádro vypnuto, nasazuje ho Application cluster-radar.
+# Web aplikace zatím v apps/web neexistuje: webBackend.enabled nech false, dokud CI nevytvoří image web-backend
+# (jinak ImagePullBackOff). Pak zapni backend, případně frontend a HTTPRoute.
+
+components:
+  certCheck:
+    enabled: false
+  hubbleMcp:
+    enabled: false
+  scrapeCheck:
+    enabled: false
+  webBackend:
+    enabled: false
+  webFrontend:
+    enabled: false
+
+web:
+  httpRoute:
+    enabled: false
+    hostname: radar.gphoenix.eu
+    # Gateway "radar" z infra repa (platform/manifests/ingress/gateway.yaml), listener https.
+    parentRefs:
+      - {name: radar, namespace: envoy-gateway-system, sectionName: https}

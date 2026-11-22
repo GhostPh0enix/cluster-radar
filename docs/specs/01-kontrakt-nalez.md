@@ -47,9 +47,18 @@ Odpověď na `POST /api/v1/run` a výstup CLI.
   "started_at": "2026-11-20T10:00:00Z",
   "finished_at": "2026-11-20T10:00:04Z",
   "summary": {"pass": 3, "warn": 1, "fail": 1, "error": 0, "skip": 0},
-  "findings": []
+  "findings": [],
+  "targets": [
+    {"target": {"kind": "Gateway", "namespace": "web", "name": "public", "host": "app.example.cz"},
+     "status": "fail", "message": "3/5 prošlo. Pozor: tls_match, http_reachable."}
+  ]
 }
 ```
+
+**`targets[]`** (NÁVRH, čeká na schválení Jakubem; volitelné, zatím jen `cert-check`): souhrn za každý cíl.
+`status` = nejhorší status nálezů cíle (pořadí `error` > `fail` > `warn` > `pass` > `skip`), `message` podle spec 20.
+Důvod: spec 20 definuje „výsledek cíle“ a jeho `message`, ale kontrakt pro ně neměl pole, takže je cert-check dával jen do logu.
+Web (spec 50) by jinak musel stav cíle dopočítávat sám.
 
 ## Diagnóza (diagnosis)
 

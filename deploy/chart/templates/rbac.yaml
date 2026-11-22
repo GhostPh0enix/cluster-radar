@@ -1,0 +1,30 @@
+{{- /* ClusterRole + ClusterRoleBinding pro komponenty s .clusterRules (seznamy z README aplikací). Jen čtení. */ -}}
+{{- range $key, $c := .Values.components }}
+{{- if and $c.enabled $c.clusterRules }}
+{{- $ctx := dict "name" $c.name "root" $ }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-radar-{{ $c.name }}
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+rules:
+  {{- toYaml $c.clusterRules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-radar-{{ $c.name }}
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-radar-{{ $c.name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $c.name }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}

@@ -27,7 +27,7 @@ Pořadí je pevné.
 | CC5 `http_reachable` | `GET https://<host>/`, timeout 5 s, bez ověření řetězce | status < 500 | – | chyba spojení, timeout, status ≥ 500 |
 
 **Závislosti:** CC1 fail → CC2 a CC4 `skip`. CC3 fail → CC4 a CC5 `skip`.
-**Výsledek cíle** = nejhorší status. `message`: „3/5 prošlo. Pozor: tls_match, http_reachable.“
+**Výsledek cíle** = nejhorší status. `message`: „3/5 prošlo. Pozor: tls_match, http_reachable.“ Ve výstupu běhu v poli `targets[]` (spec 01, návrh).
 **Evidence** u CC4: otisk ze serveru, otisk ze Secretu, `notAfter` certifikátu ze serveru.
 
 ## Síťová cesta
@@ -86,3 +86,4 @@ TLS ukončené mimo cluster (externí load balancer). Ověření řetězce k CA.
 - [ ] PrometheusRule
 - [ ] Testy T1–T9 spustitelné jedním příkazem
 - [ ] Dockerfile, README
+- [ ] Pole `targets[]` ve výstupu běhu (po schválení návrhu ve spec 01)
