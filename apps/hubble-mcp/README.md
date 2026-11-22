@@ -5,7 +5,7 @@ Volá jen `hubble observe` (CLI v image). Jen čtení.
 
 - Port `8080`, MCP na `/mcp`, `GET /healthz` (liveness, nevolá relay).
 - Nástroje: `hubble_flows`, `hubble_drops`. Chyba (relay nedostupný, CLI selže, timeout, špatný vstup) = `{"error": "..."}`, nikdy výjimka.
-- Logy: stdout, 1 řádek = 1 JSON objekt.
+- Logy: stdout, 1 řádek = 1 JSON objekt (včetně hlášek FastMCP a uvicornu; `FASTMCP_LOG_ENABLED=false` vypne vlastní rich výstup FastMCP).
 
 ## Proměnné prostředí
 
@@ -57,7 +57,8 @@ Bez CLI lokálně: image (níže) a `docker run --network host -e HUBBLE_RELAY=l
 cd apps/hubble-mcp && uv run --frozen pytest
 ```
 
-Unit testy běží bez clusteru (falešný `hubble` spustitelný soubor). Integrační testy (S00, S07, S09, relay off) se přeskočí, pokud není
+Unit testy běží bez clusteru (falešný `hubble` spustitelný soubor). Falešný `hubble` je skript se shebangem, proto testy služby
+běží jen na Linuxu / ve WSL2 (ve Windows projdou jen `test_validation`, `test_aggregate`, `test_logs`). Integrační testy (S00, S07, S09, relay off) se přeskočí, pokud není
 `HUBBLE_MCP_IT=1`, `hubble` v PATH a dostupný relay:
 
 ```bash
@@ -79,4 +80,4 @@ docker build -t hubble-mcp:local apps/hubble-mcp
 docker buildx build --platform linux/amd64,linux/arm64 -t <registry>/hubble-mcp:<git-sha> apps/hubble-mcp
 ```
 
-Hubble CLI `v1.20.4`, ověřený sha256 (amd64, arm64). Běží jako non-root (uid 10001). Verzi CLI držet shodnou s Cilium v clusteru.
+Hubble CLI `v1.20.4`, ověřený sha256 (amd64, arm64). Bez BuildKitu (`TARGETARCH` nenastaven) se staví `amd64`. Běží jako non-root (uid 10001). Verzi CLI držet shodnou s Cilium v clusteru.
