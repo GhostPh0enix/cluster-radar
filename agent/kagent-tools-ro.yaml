@@ -35,6 +35,10 @@ rules:
   - apiGroups: [kyverno.io]
     resources: [clusterpolicies, policies]
     verbs: [get, list, watch]
+  # Kyverno 1.20+: CEL politiky (scenar S08 pouziva GeneratingPolicy).
+  - apiGroups: [policies.kyverno.io]
+    resources: [generatingpolicies, namespacedgeneratingpolicies, validatingpolicies, mutatingpolicies]
+    verbs: [get, list, watch]
   - apiGroups: [wgpolicyk8s.io]
     resources: [policyreports, clusterpolicyreports]
     verbs: [get, list, watch]

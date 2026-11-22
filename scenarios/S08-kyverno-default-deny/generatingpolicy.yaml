@@ -1,0 +1,39 @@
+# Kyverno 1.20 uz neprijima kyverno.io/v1 ClusterPolicy (jen cteni/mazani), proto GeneratingPolicy (CEL).
+# Vytvori default-deny ingress NetworkPolicy v kazdem namespace s labelem cr-scenario=s08.
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
+metadata:
+  name: namespace-baseline-isolation
+  annotations:
+    policies.kyverno.io/description: >-
+      Vytvori default-deny ingress NetworkPolicy v namespace s labelem cr-scenario=s08.
+spec:
+  evaluation:
+    generateExisting:
+      enabled: true
+    synchronize:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["namespaces"]
+    objectSelector:
+      matchLabels:
+        cr-scenario: s08
+  variables:
+    - name: nsName
+      expression: "object.metadata.name"
+    - name: downstream
+      expression: >-
+        [
+          {
+            "kind": dyn("NetworkPolicy"),
+            "apiVersion": dyn("networking.k8s.io/v1"),
+            "metadata": dyn({"name": "default-deny-ingress"}),
+            "spec": dyn({"podSelector": dyn({}), "policyTypes": dyn(["Ingress"])})
+          }
+        ]
+  generate:
+    - expression: generator.Apply(variables.nsName, variables.downstream)

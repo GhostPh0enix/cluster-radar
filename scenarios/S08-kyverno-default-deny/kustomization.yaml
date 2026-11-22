@@ -1,14 +1,14 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# S08: Porucha: Kyverno ClusterPolicy (generate) vytvori default-deny NetworkPolicy
+# S08: Porucha: Kyverno GeneratingPolicy vytvori default-deny NetworkPolicy
 # v kazdem namespace s labelem `cr-scenario: s08`. Prometheus je zahozen ->
 # context deadline exceeded. Hubble: DROPPED. Pricinu vytvorila politika Kyverno.
 #
-# Bez `namespace:` na teto urovni: ClusterPolicy je cluster-scoped CRD a kustomize
+# Bez `namespace:` na teto urovni: GeneratingPolicy je cluster-scoped CRD a kustomize
 # by ji jinak oznacil namespacem. Namespaced cast je v app/.
 
 resources:
   - app
-  - clusterpolicy.yaml
+  - generatingpolicy.yaml
   - kyverno-rbac.yaml

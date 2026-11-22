@@ -25,7 +25,7 @@ spec:
       4. Prometheus: existuje target (prometheus_targets_tool)? health? lastError? Existují série (prometheus_query_tool)?
       5. Síť (target down nebo chybí): hubble_flows z Promethea (src_namespace monitoring, src_pod prefix prometheus) na pod a port Service za 5 min.
          - Žádné flows: Prometheus provoz nezkouší. Vrať se ke kroku 3.
-         - DROPPED: najdi NetworkPolicy nebo CiliumNetworkPolicy v cílovém namespace (k8s_get_resources, k8s_get_resource_yaml). Zkontroluj labely generate.kyverno.io/* na politice (politiku vytvořilo Kyverno) a případně ClusterPolicy.
+         - DROPPED: najdi NetworkPolicy nebo CiliumNetworkPolicy v cílovém namespace (k8s_get_resources, k8s_get_resource_yaml). Zkontroluj labely generate.kyverno.io/* na politice (politiku vytvořilo Kyverno) a případně GeneratingPolicy (policies.kyverno.io) nebo ClusterPolicy.
          - FORWARDED + chyba: strana aplikace. Zkontroluj port, cestu, logy podu, dobu odpovědi (scrape_duration_seconds, scrapeTimeout monitoru).
       6. Vrať odpověď.
 
@@ -39,7 +39,7 @@ spec:
       - wrong_metrics_path: target down, lastError obsahuje 404 / "bad status", Hubble ukazuje FORWARDED, aplikace odpovídá 404.
       - app_not_exposing_metrics: target down, lastError "connection refused", na portu nic neposlouchá. Pod běží, Hubble ukazuje FORWARDED (spojení je odmítnuto aplikací, ne zahozeno).
       - network_policy_drop: lastError "context deadline exceeded" + Hubble DROPPED (POLICY_DENIED) + existuje NetworkPolicy/CiliumNetworkPolicy BEZ labelů generate.kyverno.io/*.
-      - kyverno_policy: totéž jako network_policy_drop, ale politika má labely generate.kyverno.io/* (vygenerovala ji Kyverno ClusterPolicy). Uveď název ClusterPolicy.
+      - kyverno_policy: totéž jako network_policy_drop, ale politika má labely generate.kyverno.io/* (vygenerovala ji politika Kyverno, typicky GeneratingPolicy). Uveď název politiky.
       - scrape_timeout: lastError "context deadline exceeded" + Hubble FORWARDED (provoz teče, nic nezahazuje) + aplikace odpovídá pomaleji než scrapeTimeout (scrape_duration_seconds, logy, doba odpovědi).
       - no_problem: target up, série existují.
       - unknown: příčinu nelze určit.

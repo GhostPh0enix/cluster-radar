@@ -40,7 +40,7 @@ scrape_check_first_fail: SC7
 | S05 | dev | Monitor `path: /metric` | `wrong_metrics_path` |
 | S06 | test | Service a monitor míří na port 9797. Podinfo běží bez `--port-metrics`. | `app_not_exposing_metrics` |
 | S07 | dev | NetworkPolicy zakáže ingress z ns `monitoring` na 9898 | `network_policy_drop` |
-| S08 | test | Kyverno ClusterPolicy (generate) vytvoří default-deny NetworkPolicy v ns s labelem `cr-scenario: s08` | `kyverno_policy` |
+| S08 | test | Kyverno GeneratingPolicy vytvoří default-deny NetworkPolicy v ns s labelem `cr-scenario: s08` | `kyverno_policy` |
 | S09 | dev | `/metrics` odpovídá pomaleji než `scrapeTimeout`. Způsob vyber sama (např. zpoždění v podinfo nebo proxy sidecar). | `scrape_timeout` |
 | S10 | dev | Selector Service `app: podinfo-v2` | `no_endpoints` |
 

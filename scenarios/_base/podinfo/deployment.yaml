@@ -16,6 +16,9 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
+        # Image ma uzivatele 'app' (uid 100) jmenem; kubelet u runAsNonRoot potrebuje cislo.
+        runAsUser: 100
+        runAsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       containers:
