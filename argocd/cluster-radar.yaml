@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-radar
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.com/Gh0stPh0enix/cluster-radar.git
+    targetRevision: main
+    path: deploy/chart
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-radar
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
