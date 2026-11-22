@@ -1,3 +1,4 @@
+# Bez temperature: Claude 5.x modely parametr odmítají (400 "temperature is deprecated", ověřeno 23. 11.).
 # API klíč je v Secretu kagent-anthropic (klíč ANTHROPIC_API_KEY). Secret není v Gitu, vytváří ho hack/kind/up.sh.
 apiVersion: kagent.dev/v1alpha2
 kind: ModelConfig
@@ -11,7 +12,6 @@ spec:
   apiKeySecretKey: ANTHROPIC_API_KEY
   anthropic:
     maxTokens: 4096
-    temperature: "0"
 ---
 apiVersion: kagent.dev/v1alpha2
 kind: ModelConfig
@@ -25,4 +25,3 @@ spec:
   apiKeySecretKey: ANTHROPIC_API_KEY
   anthropic:
     maxTokens: 4096
-    temperature: "0"
