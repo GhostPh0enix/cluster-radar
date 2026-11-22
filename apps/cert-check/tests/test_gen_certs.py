@@ -3,6 +3,7 @@ t1–t5, t9 behind "the gateway", t6/t7 behind "the decoy", t8 not resolvable.""
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,12 @@ from cert_check.kube import SecretInfo
 
 HERE = Path(__file__).parent
 
-pytestmark = pytest.mark.skipif(not (shutil.which("bash") and shutil.which("openssl")), reason="needs bash + openssl")
+pytestmark = [
+    pytest.mark.skipif(not (shutil.which("bash") and shutil.which("openssl")), reason="needs bash + openssl"),
+    # On Windows `bash` resolves to WSL or Git Bash; Windows paths and MSYS path mangling of `-subj /CN=...`
+    # break gen-certs.sh there. Run this test on Linux or inside WSL2.
+    pytest.mark.skipif(sys.platform == "win32", reason="gen-certs.sh needs Linux/WSL2, not Windows bash"),
+]
 
 
 @pytest.fixture(scope="module")

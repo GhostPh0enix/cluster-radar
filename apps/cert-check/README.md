@@ -5,6 +5,8 @@ Modul 1 Cluster Radaru – kontrola certifikátů. Spec: `docs/specs/20-kontrola
 Pro každý TLS host z Ingress a Gateway API (HTTPRoute) provede 5 kontrol v pevném pořadí:
 `secret_present` → `secret_validity` → `dns_resolve` → `tls_match` → `http_reachable`.
 Bez AI. V clusteru nic nemění. Z Secretu čte jen `tls.crt`, nikdy `tls.key`, obsah certifikátu neloguje.
+Pozn.: Kubernetes API neumí vrátit jen jeden klíč Secretu. `read_namespaced_secret` proto načte do paměti celý Secret
+(včetně `tls.key`); kód z něj okamžitě vezme jen `data["tls.crt"]` a objekt zahodí. Klíč se nikam nepředává ani neloguje.
 
 - Port `8080`: `POST /api/v1/run`, `GET /healthz`, `GET /metrics`.
 - CLI: `cert-check run [--namespace X] [--compact]` → JSON běhu na stdout, logy na stderr. Exit `0` = běh proběhl (bez ohledu na nálezy), `2` = běh nešel provést (např. chybí RBAC).
@@ -24,7 +26,7 @@ Kubernetes: v podu in-cluster config, jinak `~/.kube/config`.
 
 ## Chování, které spec přímo neříká
 
-- **Výstup:** 5 nálezů na cíl (jeden na kontrolu, jako v příkladu `summary` ve spec 01). Celkový výsledek cíle a zpráva „3/5 prošlo. Pozor: …“ jsou v logu. Počet dní do expirace je ve zprávě a evidence `secret_validity`.
+- **Výstup:** 5 nálezů na cíl (jeden na kontrolu, jako v příkladu `summary` ve spec 01). Celkový výsledek cíle a zpráva „3/5 prošlo. Pozor: …“ jsou zatím jen v logu (spec 01 pro ně nemá pole; návrh `targets[]` je ve spec 01). Počet dní do expirace je ve zprávě a evidence `secret_validity`.
 - **Více IP:** CC4 a CC5 jdou na první adresu z CC3 (IPv4 přednostně).
 - **Wildcard host** (`*.example.cz` v Ingress/listeneru): CC2 kontroluje SAN, CC3 `fail` (nejde přeložit), CC4 a CC5 `skip`.
 - **Řetězec v `tls.crt`** (cert-manager): porovnává se leaf = první certifikát, který není CA.
@@ -68,7 +70,6 @@ Doporučeno ve WSL2 (Ubuntu), ne ve Windows: skripty jsou bash a potřebují LF 
 
 ```bash
 cd apps/cert-check
-uv lock                              # jen poprvé, vytvoří uv.lock (commitnout)
 uv run --frozen pytest               # unit testy včetně T1–T9, bez clusteru
 uv run --frozen cert-check run       # proti aktuálnímu kubeconfigu
 CERT_CHECK_INTERVAL_S=0 uv run --frozen cert-check serve   # API na :8080
@@ -80,7 +81,8 @@ CERT_CHECK_INTERVAL_S=0 uv run --frozen cert-check serve   # API na :8080
 cd apps/cert-check && uv run --frozen pytest
 ```
 
-Unit testy nepotřebují cluster. Certifikáty se generují při každém běhu (nic se necommituje, nic nevyprší). T1–T9 běží proti lokálnímu TLS serveru. `test_gen_certs.py` pouští i `tests/gen-certs.sh` (potřebuje bash + openssl).
+Unit testy nepotřebují cluster. Certifikáty se generují při každém běhu (nic se necommituje, nic nevyprší). T1–T9 běží proti lokálnímu TLS serveru. `test_gen_certs.py` pouští i `tests/gen-certs.sh` (potřebuje bash + openssl). Ve Windows se přeskočí (Git Bash/WSL z Windows
+cesty nefungují spolehlivě), spouštěj ho v Linuxu nebo ve WSL2.
 
 T1–T9 na kind (spec 20, vyžaduje `hack/kind/up.sh`, Gateway s adresou, docker, kind, kubectl):
 

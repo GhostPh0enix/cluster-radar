@@ -15,7 +15,10 @@ from .discovery import Target
 CHECKS = ["secret_present", "secret_validity", "dns_resolve", "tls_match", "http_reachable"]
 MAX_RESULT = 2000
 
-_dns_pool = concurrent.futures.ThreadPoolExecutor(max_workers=8, thread_name_prefix="dns")
+# getaddrinfo cannot be cancelled: after CC3 times out the thread keeps waiting for the system resolver
+# (typically a few more seconds). The pool is larger than CERT_CHECK_CONCURRENCY (default 10) so that
+# a few hanging lookups do not starve the next targets.
+_dns_pool = concurrent.futures.ThreadPoolExecutor(max_workers=32, thread_name_prefix="dns")
 
 
 def _cut(s: str) -> str:
