@@ -1,0 +1,25 @@
+{{- /* ServiceMonitor pro komponenty s .serviceMonitor. Label release: kps, jinak ho kps nevybere (jako scénář S04). */ -}}
+{{- range $key, $c := .Values.components }}
+{{- if and $c.enabled $c.serviceMonitor }}
+{{- $ctx := dict "name" $c.name "root" $ }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+    {{- toYaml $.Values.global.prometheusLabels | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "cr.selector" $ctx | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ $c.serviceMonitor.interval | default "60s" }}
+      {{- if $c.serviceMonitor.honorLabels }}
+      honorLabels: true
+      {{- end }}
+{{- end }}
+{{- end }}

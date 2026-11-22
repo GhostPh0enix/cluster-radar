@@ -1,0 +1,153 @@
+{{- /*
+Jedna šablona pro všechny aplikace z .Values.components: ServiceAccount, Deployment, Service (port 8080), volitelně PVC.
+Jména objektů = .name komponenty bez prefixu release. Agent a web volají pevná jména Service,
+např. hubble-mcp.cluster-radar.svc:8080 (spec 02, agent/mcp-servers.yaml).
+*/ -}}
+{{- range $key, $c := .Values.components }}
+{{- if $c.enabled }}
+{{- $ctx := dict "name" $c.name "root" $ }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+automountServiceAccountToken: {{ $c.kubeApi | default false }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $c.replicas | default 1 }}
+  {{- if $c.persistence }}
+  # RWO volume: starý pod musí skončit dřív, než nový připojí PVC.
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "cr.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cr.labels" $ctx | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $c.name }}
+      automountServiceAccountToken: {{ $c.kubeApi | default false }}
+      {{- with $.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $c.name }}
+          image: {{ include "cr.image" (dict "c" $c "root" $) }}
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          {{- with $c.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: PORT
+              value: "8080"
+            {{- range $k, $v := $c.env }}
+            - name: {{ $k }}
+              value: {{ $v | toString | quote }}
+            {{- end }}
+            {{- range $c.secretEnv }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secret }}
+                  key: {{ .key }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: {{ $c.healthPath | default "/healthz" }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: {{ $c.healthPath | default "/healthz" }}
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 3
+          {{- with $c.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if $c.persistence }}
+            - name: data
+              mountPath: {{ $c.persistence.mountPath }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if $c.persistence }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $c.name }}-data
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $c.name }}
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "cr.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+{{- if $c.persistence }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $c.name }}-data
+  labels:
+    {{- include "cr.labels" $ctx | nindent 4 }}
+  annotations:
+    # Data (SQLite) nesmaže prune v ArgoCD ani helm uninstall.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with $c.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $c.persistence.size }}
+{{- end }}
+{{- end }}
+{{- end }}

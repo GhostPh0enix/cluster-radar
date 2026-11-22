@@ -1,6 +1,6 @@
 # Sestaví image každé aplikace (každý adresář pod apps/ s Dockerfile) a nahraje je do
 # GitLab Container Registry. Jméno image: $CI_REGISTRY_IMAGE/<cesta-aplikace>:<git-sha>,
-# např. registry.gitlab.com/<skupina>/cluster-radar/cert-check:1a2b3c4d
+# např. registry.gitlab.com/<skupina>/cluster-radar/cert-check:1a2b3c4d, a navíc tag :main.
 # (apps/web/backend se jmenuje web-backend).
 stages:
   - build
@@ -24,8 +24,10 @@ build-images:
         name=$(echo "${dir#apps/}" | tr '/' '-')
         image="$CI_REGISTRY_IMAGE/$name"
         echo "== $name"
-        docker build -t "$image:$CI_COMMIT_SHORT_SHA" "$dir"
+        docker build -t "$image:$CI_COMMIT_SHORT_SHA" -t "$image:main" "$dir"
         docker push "$image:$CI_COMMIT_SHORT_SHA"
+        # "main" = poslední build z hlavní větve (výchozí tag v deploy/chart/values.yaml).
+        docker push "$image:main"
       done
       [ "$found" = 1 ] || echo "Žádný apps/*/Dockerfile zatím neexistuje."
   rules:

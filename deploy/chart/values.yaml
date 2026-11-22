@@ -1,0 +1,133 @@
+# Cluster Radar – výchozí hodnoty. Namespace = namespace release (ArgoCD: cluster-radar).
+#
+# Stejný chart nasazují dvě ArgoCD Application (argocd/apps/):
+#   cluster-radar      values.yaml                  -> jádro: cert-check, hubble-mcp, scrape-check
+#   cluster-radar-web  values.yaml + values-web.yaml -> jen web (backend, frontend)
+# Jména objektů nemají prefix release, takže se obě Application nepřekrývají, jen když
+# každá zapíná jiné komponenty.
+
+global:
+  # $CI_REGISTRY_IMAGE z .gitlab-ci.yml (GitLab ho píše malými písmeny).
+  imageRegistry: registry.gitlab.com/gh0stph0enix/cluster-radar
+  # CI pushuje <git-sha> (krátký) a "main" z hlavní větve. Pro reprodukovatelné nasazení
+  # nastav v ArgoCD Application sha konkrétního commitu (helm.parameters global.imageTag).
+  imageTag: main
+  imagePullPolicy: Always
+  # Registry je veřejná (spec 10: pull bez přihlašovacích údajů). Jinak např. [{name: gitlab-registry}].
+  imagePullSecrets: []
+  # Labely, podle kterých kube-prometheus-stack (release kps) vybírá ServiceMonitor a PrometheusRule.
+  prometheusLabels:
+    release: kps
+
+components:
+  # Modul 1, spec 20. RBAC podle apps/cert-check/README.md.
+  certCheck:
+    enabled: true
+    name: cert-check
+    image: cert-check
+    # 1 replika: plánovač běží v procesu (README).
+    replicas: 1
+    kubeApi: true
+    env:
+      CERT_CHECK_INTERVAL_S: "3600"
+      CERT_CHECK_TIMEOUT_S: "5"
+      CERT_CHECK_CONCURRENCY: "10"
+    clusterRules:
+      - apiGroups: ["networking.k8s.io"]
+        resources: ["ingresses"]
+        verbs: ["get", "list"]
+      - apiGroups: ["gateway.networking.k8s.io"]
+        resources: ["gateways", "httproutes"]
+        verbs: ["get", "list"]
+      # Spec 20 uvádí get, list. README cert-check: stačí get (Secrety se nevypisují). Bez list = menší dosah.
+      - apiGroups: [""]
+        resources: ["secrets"]
+        verbs: ["get"]
+    serviceMonitor:
+      interval: 60s
+      # Jinak Prometheus přejmenuje label namespace (namespace Secretu) na exported_namespace.
+      honorLabels: true
+    prometheusRule: true
+    resources:
+      requests: {cpu: 20m, memory: 96Mi}
+      limits: {memory: 256Mi}
+
+  # Spec 41. Bez přístupu ke Kubernetes API (README), jen síť na hubble-relay.
+  hubbleMcp:
+    enabled: true
+    name: hubble-mcp
+    image: hubble-mcp
+    kubeApi: false
+    env:
+      HUBBLE_RELAY: hubble-relay.kube-system.svc:80
+      HUBBLE_TIMEOUT_S: "20"
+    resources:
+      requests: {cpu: 20m, memory: 96Mi}
+      limits: {memory: 384Mi}
+
+  # Spec 30 (Jana). Aplikace zatím v repu není -> vypnuto. RBAC podle spec 30 (bez secrets).
+  scrapeCheck:
+    enabled: false
+    name: scrape-check
+    image: scrape-check
+    kubeApi: true
+    env:
+      PROMETHEUS_URL: http://kps-prometheus.monitoring:9090
+      PROMETHEUS_CR: monitoring/kps-prometheus
+    clusterRules:
+      - apiGroups: [""]
+        resources: ["services", "pods", "namespaces"]
+        verbs: ["get", "list"]
+      - apiGroups: ["discovery.k8s.io"]
+        resources: ["endpointslices"]
+        verbs: ["get", "list"]
+      - apiGroups: ["monitoring.coreos.com"]
+        resources: ["servicemonitors", "podmonitors", "prometheuses"]
+        verbs: ["get", "list"]
+    resources:
+      requests: {cpu: 20m, memory: 96Mi}
+      limits: {memory: 256Mi}
+
+  # Spec 50, backend (FastAPI). Aplikace zatím neexistuje. Zapíná se ve values-web.yaml.
+  # Klienti backendu: cert-check (HTTP API modulu 1) a Kagent A2A (agent modulu 2).
+  webBackend:
+    enabled: false
+    name: web-backend
+    image: web-backend
+    kubeApi: false
+    env:
+      CERT_CHECK_URL: http://cert-check.cluster-radar.svc:8080
+      # Kagent v1 A2A endpoint agenta scrape-investigator (viz agent/README.md).
+      KAGENT_A2A_URL: http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator
+      # cert-check README: běh může trvat desítky sekund.
+      CERT_CHECK_TIMEOUT_S: "60"
+      DB_PATH: /data/radar.db
+    # Secret web-basic-auth vytváří Jakub ručně (spec 10), není v Gitu.
+    secretEnv:
+      - {name: WEB_BASIC_AUTH_USERNAME, secret: web-basic-auth, key: username}
+      - {name: WEB_BASIC_AUTH_PASSWORD, secret: web-basic-auth, key: password}
+    persistence:
+      size: 1Gi
+      mountPath: /data
+      storageClass: ""
+    resources:
+      requests: {cpu: 20m, memory: 128Mi}
+      limits: {memory: 384Mi}
+
+  # Spec 50, frontend (React/Vite, statické soubory na 8080). Volitelný samostatný image.
+  # Vypnutý = FastAPI servíruje frontend sám (jeden image podle spec 50).
+  webFrontend:
+    enabled: false
+    name: web-frontend
+    image: web-frontend
+    kubeApi: false
+    healthPath: /
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+web:
+  httpRoute:
+    enabled: false
+    hostname: ""            # radar.<doména>
+    parentRefs: []          # např. [{name: public, namespace: gateway, sectionName: https}]

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cluster-radar
+description: Cluster Radar – aplikace z apps/ (cert-check, hubble-mcp, scrape-check, web). Nasazuje jen ArgoCD.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

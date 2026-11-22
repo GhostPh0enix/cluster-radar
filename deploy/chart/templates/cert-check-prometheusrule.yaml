@@ -1,0 +1,34 @@
+{{- /* Spec 20. Kopie apps/cert-check/deploy/prometheusrule.yaml (chart nevidí soubory mimo deploy/chart). Držet shodné. */ -}}
+{{- $c := .Values.components.certCheck }}
+{{- if and $c.enabled $c.prometheusRule }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cluster-radar-cert-check
+  labels:
+    {{- include "cr.labels" (dict "name" $c.name "root" $) | nindent 4 }}
+    {{- toYaml .Values.global.prometheusLabels | nindent 4 }}
+spec:
+  groups:
+    - name: cluster-radar-cert-check
+      rules:
+        - alert: ClusterRadarCertExpiring
+          expr: (clusterradar_cert_not_after_timestamp_seconds - time()) < 7 * 86400
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: {{`"Certifikát pro {{ $labels.host }} vyprší za méně než 7 dní (nebo už vypršel)."`}}
+            description: {{`"Secret {{ $labels.namespace }}/{{ $labels.secret }}, host {{ $labels.host }}: zbývá {{ $value | humanizeDuration }}."`}}
+        - alert: ClusterRadarCertExpiringSoon
+          expr: |
+            (clusterradar_cert_not_after_timestamp_seconds - time()) < 30 * 86400
+            and
+            (clusterradar_cert_not_after_timestamp_seconds - time()) >= 7 * 86400
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: {{`"Certifikát pro {{ $labels.host }} vyprší za méně než 30 dní."`}}
+            description: {{`"Secret {{ $labels.namespace }}/{{ $labels.secret }}, host {{ $labels.host }}: zbývá {{ $value | humanizeDuration }}."`}}
+{{- end }}
