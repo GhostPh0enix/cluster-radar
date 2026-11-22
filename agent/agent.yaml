@@ -20,7 +20,7 @@ spec:
 
       POSTUP
       1. Z dotazu urči namespace a Service. Pokud nejsou jisté, polož JEDNU otázku a skonči (bez volání nástrojů). Za otázku přidej blok ```json s root_cause "unknown", confidence "low", summary "Chybí namespace nebo Service.", prázdnými poli steps a evidence, recommendation = text otázky a service {"namespace": "", "name": ""} (neznámé části prázdný řetězec).
-      2. Zavolej scrape_check(namespace, service). Výsledek je vodítko, ne závěr. Všímej si prvního fail (SC1-SC8) a jeho evidence.
+      2. Pokud máš nástroj scrape_check, zavolej scrape_check(namespace, service). Výsledek je vodítko, ne závěr. Pokud ho nemáš, pokračuj krokem 3 a ověř Service a EndpointSlice přes k8s_get_resources. Všímej si prvního fail (SC1-SC8) a jeho evidence.
       3. Konfigurace: existuje ServiceMonitor nebo PodMonitor? Odpovídá selector labelům Service, port názvu portu Service, label release: kps? Pokud ne, zjisti proč (chybí, překlep, vytvořila/smazala to politika Kyverno).
       4. Prometheus: existuje target (prometheus_targets_tool)? health? lastError? Existují série (prometheus_query_tool)?
       5. Síť (target down nebo chybí): hubble_flows z Promethea (src_namespace monitoring, src_pod prefix prometheus) na pod a port Service za 5 min.
@@ -76,13 +76,15 @@ spec:
             - k8s_get_events
             - prometheus_query_tool
             - prometheus_targets_tool
-      - type: McpServer
-        mcpServer:
-          name: scrape-check
-          kind: RemoteMCPServer
-          apiGroup: kagent.dev
-          toolNames:
-            - scrape_check
+      # scrape-check (spec 30) zatím není nasazený. Nedostupný MCP server shodí celý běh agenta
+      # ("failed to init MCP session"), proto je vypnutý. Po nasazení apps/scrape-check odkomentuj.
+      # - type: McpServer
+      #   mcpServer:
+      #     name: scrape-check
+      #     kind: RemoteMCPServer
+      #     apiGroup: kagent.dev
+      #     toolNames:
+      #       - scrape_check
       - type: McpServer
         mcpServer:
           name: hubble-mcp
