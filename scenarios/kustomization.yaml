@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Vsechny scenare poruch (spec 31). Pouziva ArgoCD.
+# Jednotlive scenare: kubectl apply -k scenarios/<Sxx-...>
+resources:
+  - S00-baseline
+  - S01-no-servicemonitor
+  - S02-monitor-selector-mismatch
+  - S03-monitor-port-mismatch
+  - S04-monitor-not-selected
+  - S05-wrong-metrics-path
+  - S06-app-not-exposing-metrics
+  - S07-networkpolicy-drop
+  - S08-kyverno-default-deny
+  - S09-scrape-timeout
+  - S10-no-endpoints

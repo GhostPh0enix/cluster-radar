@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scn-08
+  labels:
+    cluster-radar/scenario: "true"
+    cr-scenario: "s08"

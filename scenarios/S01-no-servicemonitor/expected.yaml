@@ -1,0 +1,5 @@
+id: S01
+set: dev
+question: "Ze služby podinfo v namespace scn-01 nechodí metriky. Proč?"
+root_cause: no_scrape_config
+scrape_check_first_fail: SC3

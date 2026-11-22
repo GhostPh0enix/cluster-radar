@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# S10: Porucha: selector Service `app: podinfo-v2` nevybere zadny pod.
+namespace: scn-10
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+
+patches:
+  - target:
+      version: v1
+      kind: Service
+      name: podinfo
+    patch: |-
+      - op: replace
+        path: /spec/selector/app
+        value: podinfo-v2

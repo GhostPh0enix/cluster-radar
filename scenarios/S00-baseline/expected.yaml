@@ -1,0 +1,5 @@
+id: S00
+set: dev
+question: "Ze služby podinfo v namespace scn-00 nechodí metriky. Proč?"
+root_cause: no_problem
+scrape_check_first_fail: null

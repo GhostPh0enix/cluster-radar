@@ -1,0 +1,5 @@
+id: S02
+set: dev
+question: "Ze služby podinfo v namespace scn-02 nechodí metriky. Proč?"
+root_cause: monitor_selector_mismatch
+scrape_check_first_fail: SC3

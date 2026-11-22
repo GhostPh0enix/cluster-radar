@@ -1,0 +1,5 @@
+id: S10
+set: dev
+question: "Ze služby podinfo v namespace scn-10 nechodí metriky. Proč?"
+root_cause: no_endpoints
+scrape_check_first_fail: SC2

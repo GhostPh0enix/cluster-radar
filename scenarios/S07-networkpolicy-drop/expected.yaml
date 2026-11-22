@@ -1,0 +1,5 @@
+id: S07
+set: dev
+question: "Ze služby podinfo v namespace scn-07 nechodí metriky. Proč?"
+root_cause: network_policy_drop
+scrape_check_first_fail: SC7

@@ -1,0 +1,5 @@
+id: S09
+set: dev
+question: "Ze služby podinfo v namespace scn-09 nechodí metriky. Proč?"
+root_cause: scrape_timeout
+scrape_check_first_fail: SC7

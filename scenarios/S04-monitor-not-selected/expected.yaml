@@ -1,0 +1,5 @@
+id: S04
+set: test
+question: "Ze služby podinfo v namespace scn-04 nechodí metriky. Proč?"
+root_cause: monitor_not_selected_by_prometheus
+scrape_check_first_fail: SC5

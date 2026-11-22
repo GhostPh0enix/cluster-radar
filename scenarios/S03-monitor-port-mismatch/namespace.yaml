@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scn-03
+  labels:
+    cluster-radar/scenario: "true"
