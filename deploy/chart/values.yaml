@@ -72,8 +72,8 @@ components:
     image: scrape-check
     kubeApi: true
     env:
-      PROMETHEUS_URL: http://kps-prometheus.monitoring:9090
-      PROMETHEUS_CR: monitoring/kps-prometheus
+      PROMETHEUS_URL: http://kps-kube-prometheus-stack-prometheus.monitoring:9090
+      PROMETHEUS_CR: monitoring/kps-kube-prometheus-stack-prometheus
     clusterRules:
       - apiGroups: [""]
         resources: ["services", "pods", "namespaces"]

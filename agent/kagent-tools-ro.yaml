@@ -78,7 +78,7 @@ spec:
           args: ["--port", "8084", "--tools", "k8s,prometheus", "--read-only"]
           env:
             - name: PROMETHEUS_URL
-              value: http://kps-prometheus.monitoring:9090
+              value: http://kps-kube-prometheus-stack-prometheus.monitoring:9090
             - name: KAGENT_NAMESPACE
               valueFrom:
                 fieldRef:
@@ -93,6 +93,8 @@ spec:
           securityContext:
             runAsNonRoot: true
             runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:

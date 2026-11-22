@@ -8,7 +8,7 @@
 
 - MCP nástroj: `scrape_check(namespace: str, service: str)` → JSON běhu (spec 01)
 - CLI: `scrape-check --namespace X --service Y` → stejný JSON na stdout
-- Proměnné: `PROMETHEUS_URL` (výchozí `http://kps-prometheus.monitoring:9090`), `PROMETHEUS_CR` (výchozí `monitoring/kps-prometheus`)
+- Proměnné: `PROMETHEUS_URL` (výchozí `http://kps-kube-prometheus-stack-prometheus.monitoring:9090`), `PROMETHEUS_CR` (výchozí `monitoring/kps-kube-prometheus-stack-prometheus`)
 - RBAC: `get`, `list` na `services`, `endpointslices`, `pods`, `namespaces`, `servicemonitors`, `podmonitors`, `prometheuses`. **Ne** `secrets`.
 
 ## Kontroly

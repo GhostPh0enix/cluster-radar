@@ -82,7 +82,7 @@ Zpět: stejně s `"haiku"`. Nebo změň `modelConfig` v `agent.yaml` a `kubectl 
 - Pole CRD v1alpha2 jsou z GitHub zdrojů v0.10.6, ne z živého CRD
 - Existence modelů `claude-haiku-5-5`, `claude-sonnet-5-5` (podle spec) v Anthropic API
 - Image `ghcr.io/kagent-dev/kagent/tools:0.3.1` (tag s `v` nebo bez), příznaky `--tools`, `--read-only`, `--port`, probe `/health`
-- Názvy Service: `scrape-check`, `hubble-mcp` (cluster-radar), `kps-prometheus` (monitoring), `kagent-controller`, `kagent-ui`
+- Názvy Service: `scrape-check`, `hubble-mcp` (cluster-radar), `kps-kube-prometheus-stack-prometheus` (monitoring, ověřeno na clusteru 22. 11.), `kagent-controller`, `kagent-ui`
 - Namespace `cluster-radar`: chová se cross-namespace RemoteMCPServer bez `allowedNamespaces` (server je v `kagent`, cíl jen URL, mělo by být bez omezení)
 - Že `k8s_*` nástroje bez `kubectl` oprávnění na `secrets` selžou čitelnou chybou (agent musí zvládnout)
 - Tvar tokenů ve výsledku A2A
