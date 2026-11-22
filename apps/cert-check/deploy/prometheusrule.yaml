@@ -1,0 +1,31 @@
+# Spec 20: alert shipped by Cluster Radar itself. Jakub puts it into deploy/chart.
+# Label release: kps is required, otherwise kube-prometheus-stack ignores the rule (same as scenario S04).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cluster-radar-cert-check
+  labels:
+    release: kps
+spec:
+  groups:
+    - name: cluster-radar-cert-check
+      rules:
+        - alert: ClusterRadarCertExpiring
+          expr: (clusterradar_cert_not_after_timestamp_seconds - time()) < 7 * 86400
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Certifikát pro {{ $labels.host }} vyprší za méně než 7 dní (nebo už vypršel)."
+            description: "Secret {{ $labels.namespace }}/{{ $labels.secret }}, host {{ $labels.host }}: zbývá {{ $value | humanizeDuration }}."
+        - alert: ClusterRadarCertExpiringSoon
+          expr: |
+            (clusterradar_cert_not_after_timestamp_seconds - time()) < 30 * 86400
+            and
+            (clusterradar_cert_not_after_timestamp_seconds - time()) >= 7 * 86400
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certifikát pro {{ $labels.host }} vyprší za méně než 30 dní."
+            description: "Secret {{ $labels.namespace }}/{{ $labels.secret }}, host {{ $labels.host }}: zbývá {{ $value | humanizeDuration }}."

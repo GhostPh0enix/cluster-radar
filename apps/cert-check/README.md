@@ -1,0 +1,123 @@
+# cert-check
+
+Modul 1 Cluster Radaru – kontrola certifikátů. Spec: `docs/specs/20-kontrola-certifikatu.md`, výstup podle `docs/specs/01-kontrakt-nalez.md`.
+
+Pro každý TLS host z Ingress a Gateway API (HTTPRoute) provede 5 kontrol v pevném pořadí:
+`secret_present` → `secret_validity` → `dns_resolve` → `tls_match` → `http_reachable`.
+Bez AI. V clusteru nic nemění. Z Secretu čte jen `tls.crt`, nikdy `tls.key`, obsah certifikátu neloguje.
+
+- Port `8080`: `POST /api/v1/run`, `GET /healthz`, `GET /metrics`.
+- CLI: `cert-check run [--namespace X] [--compact]` → JSON běhu na stdout, logy na stderr. Exit `0` = běh proběhl (bez ohledu na nálezy), `2` = běh nešel provést (např. chybí RBAC).
+- Logy: 1 řádek = 1 JSON objekt (server na stdout).
+
+## Proměnné prostředí
+
+| Proměnná | Výchozí | Význam |
+|---|---|---|
+| `CERT_CHECK_RESOLVE` | – | `host1=172.18.0.10,host2=172.18.0.11`. Nahradí DNS pro uvedené hosty (lokálně na kind). Ostatní hosty jdou přes DNS. |
+| `CERT_CHECK_INTERVAL_S` | `3600` | Automatický běh po startu a pak každých N s. `0` = vypnuto. Bez něj by `/metrics` a alert nefungovaly, dokud někdo neklikne v UI. |
+| `CERT_CHECK_TIMEOUT_S` | `5` | Timeout DNS, TLS handshake a HTTP (spec 20: 5 s). |
+| `CERT_CHECK_CONCURRENCY` | `10` | Kolik cílů se kontroluje paralelně. |
+| `PORT` | `8080` | Port HTTP serveru. |
+
+Kubernetes: v podu in-cluster config, jinak `~/.kube/config`.
+
+## Chování, které spec přímo neříká
+
+- **Výstup:** 5 nálezů na cíl (jeden na kontrolu, jako v příkladu `summary` ve spec 01). Celkový výsledek cíle a zpráva „3/5 prošlo. Pozor: …“ jsou v logu. Počet dní do expirace je ve zprávě a evidence `secret_validity`.
+- **Více IP:** CC4 a CC5 jdou na první adresu z CC3 (IPv4 přednostně).
+- **Wildcard host** (`*.example.cz` v Ingress/listeneru): CC2 kontroluje SAN, CC3 `fail` (nejde přeložit), CC4 a CC5 `skip`.
+- **Řetězec v `tls.crt`** (cert-manager): porovnává se leaf = první certifikát, který není CA.
+- **Listener bez `hostname`:** hosty z HTTPRoute, jejichž `parentRefs` míří na Gateway (respektuje `sectionName` a `port`). HTTPRoute se čtou ze všech namespace.
+- Přeskočeno: Ingress `tls` bez `secretName`, listener `Passthrough`, `certificateRefs` jiného druhu než Secret. Duplicitní dvojice host + Secret = 1 cíl.
+- **Chyba při čtení objektů** (např. 403): běh selže (HTTP 500 / exit 2). Neúplný seznam cílů by skryl problém. Chybějící CRD Gateway API (404) = žádné Gateway cíle.
+- **`/metrics`** ukazuje jen poslední *celý* běh (bez `namespace`). Smazaný host z metrik zmizí. Pokud jeden host používá víc Secretů, `check_status` ukazuje nejhorší stav.
+- Běhy jdou za sebou (zámek). Běh trvá zhruba `počet_cílů / 10 × (až 15 s)` v nejhorším případě. **Volající (web backend) musí mít timeout aspoň 60 s.**
+
+## Metriky
+
+```
+clusterradar_cert_not_after_timestamp_seconds{namespace,secret,host}
+clusterradar_cert_check_status{host,check}          # 0 pass, 1 warn, 2 fail, 3 error, 4 skip
+clusterradar_cert_check_last_run_timestamp_seconds  # 0 = zatím žádný běh
+clusterradar_cert_check_last_run_duration_seconds
+```
+
+Alerty: `deploy/prometheusrule.yaml` (`ClusterRadarCertExpiring` < 7 dní critical, `ClusterRadarCertExpiringSoon` 7–30 dní warning).
+
+**Pro chart (Jakub):**
+- PrometheusRule i ServiceMonitor potřebují label `release: kps`, jinak je kps ignoruje.
+- ServiceMonitor musí mít `honorLabels: true`. Jinak Prometheus přejmenuje náš label `namespace` (namespace Secretu) na `exported_namespace`.
+- 1 replika (plánovač běží v procesu).
+
+## RBAC
+
+| apiGroup | resource | verbs |
+|---|---|---|
+| `networking.k8s.io` | `ingresses` | `get`, `list` |
+| `gateway.networking.k8s.io` | `gateways`, `httproutes` | `get`, `list` |
+| `""` | `secrets` | `get` |
+
+ClusterRole (cíle i HTTPRoute se čtou ze všech namespace). U `secrets` stačí `get`: kód nikdy nevypisuje všechny Secrety. Spec 20 uvádí i `list`; bez něj aplikace nemůže projít všechny Secrety v clusteru.
+
+Síť: egress na kube-apiserver, DNS a na veřejné adresy hostů port 443.
+
+## Lokálně
+
+Doporučeno ve WSL2 (Ubuntu), ne ve Windows: skripty jsou bash a potřebují LF konce řádků.
+
+```bash
+cd apps/cert-check
+uv lock                              # jen poprvé, vytvoří uv.lock (commitnout)
+uv run --frozen pytest               # unit testy včetně T1–T9, bez clusteru
+uv run --frozen cert-check run       # proti aktuálnímu kubeconfigu
+CERT_CHECK_INTERVAL_S=0 uv run --frozen cert-check serve   # API na :8080
+```
+
+## Testy
+
+```bash
+cd apps/cert-check && uv run --frozen pytest
+```
+
+Unit testy nepotřebují cluster. Certifikáty se generují při každém běhu (nic se necommituje, nic nevyprší). T1–T9 běží proti lokálnímu TLS serveru. `test_gen_certs.py` pouští i `tests/gen-certs.sh` (potřebuje bash + openssl).
+
+T1–T9 na kind (spec 20, vyžaduje `hack/kind/up.sh`, Gateway s adresou, docker, kind, kubectl):
+
+```bash
+bash apps/cert-check/tests/e2e/run.sh           # KEEP=1 nechá namespace cc-test pro ladění
+```
+
+Skript vytvoří namespace `cc-test`: certifikáty z `gen-certs.sh`, Gateway s listenery T1–T5 a T9, Ingress pro T6–T8, podinfo jako backend, nginx s jiným certifikátem pro T7, Service bez endpointů pro T9. Pak sestaví image, nahraje ho do kind, spustí `cert-check run` jako Job a porovná výsledek s tabulkou v `tests/expected.py`.
+
+## Příklad výstupu
+
+```json
+{
+  "run_id": "7c1f…",
+  "module": "cert-check",
+  "started_at": "2026-11-20T10:00:00Z",
+  "finished_at": "2026-11-20T10:00:01Z",
+  "summary": {"pass": 4, "warn": 1, "fail": 0, "error": 0, "skip": 0},
+  "findings": [
+    {
+      "module": "cert-check",
+      "check": "secret_validity",
+      "status": "warn",
+      "confidence": "high",
+      "target": {"kind": "Gateway", "namespace": "cc-test", "name": "cc-test", "host": "t2.cert-check.test"},
+      "message": "Certifikát vyprší za 19 dní (2026-12-07T14:36:16Z).",
+      "evidence": [{"source": "k8s", "query": "secret cc-test/t2-tls tls.crt notAfter, SAN",
+                    "result": "notAfter=2026-12-07T14:36:16Z, days_left=19, SAN=t2.cert-check.test"}]
+    }
+  ]
+}
+```
+
+## Image
+
+```bash
+docker build -t cert-check:local apps/cert-check
+```
+
+Python 3.12, uv, non-root (uid 10001), `CMD ["cert-check", "serve"]`.
