@@ -1,0 +1,12 @@
+scenario,run,model,expected,root_cause,correct,confidence,duration_s,tool_calls,input_tokens,output_tokens,cost_usd
+S00,1,claude-haiku-5-5,no_problem,no_problem,true,high,16.2,8,8844,2366,
+S01,1,claude-haiku-5-5,no_scrape_config,no_scrape_config,true,high,20.3,9,10524,2584,
+S02,1,claude-haiku-5-5,monitor_selector_mismatch,monitor_selector_mismatch,true,high,16.4,7,10320,2425,
+S03,1,claude-haiku-5-5,monitor_port_mismatch,monitor_port_mismatch,true,high,16.3,7,10349,2390,
+S04,1,claude-haiku-5-5,monitor_not_selected_by_prometheus,monitor_not_selected_by_prometheus,true,high,22.6,8,12484,2822,
+S05,1,claude-haiku-5-5,wrong_metrics_path,wrong_metrics_path,true,medium,21.8,9,9172,2740,
+S06,1,claude-haiku-5-5,app_not_exposing_metrics,app_not_exposing_metrics,true,high,21.1,10,11974,2902,
+S07,1,claude-haiku-5-5,network_policy_drop,network_policy_drop,true,high,20.0,11,11022,2580,
+S08,1,claude-haiku-5-5,kyverno_policy,kyverno_policy,true,high,27.6,13,14518,3255,
+S09,1,claude-haiku-5-5,scrape_timeout,scrape_timeout,true,high,17.7,9,12160,2731,
+S10,1,claude-haiku-5-5,no_endpoints,no_endpoints,true,high,14.6,8,10832,2190,

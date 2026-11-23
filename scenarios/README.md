@@ -51,6 +51,29 @@ Správná odpověď je v `expected.yaml` každého scénáře. **Sada `test` slo
 - **S09:** `--random-delay` zpomalí všechny cesty podinfo včetně `/healthz` a `/readyz`. Scénář proto prodlužuje timeouty sond. Jinak by pod nebyl ready a scénář by vypadal jako S10.
 - Všechny namespace mají label `cluster-radar/scenario: "true"`. Hromadný úklid: `kubectl delete ns -l cluster-radar/scenario=true`.
 
+## Měření agenta (`measure.py`)
+
+Pošle agentovi `question` z `expected.yaml` přes A2A a zapíše řádek do CSV (sloupce podle spec 31).
+Jen standardní knihovna, potřebuje `kubectl` na cílový cluster (např. jump server).
+
+```bash
+# měření podle spec 31: sada test, 3 běhy, model se zjistí z Agent CR
+python3 scenarios/measure.py --set test --runs 3 --price-in <USD/1M> --price-out <USD/1M> \
+  --raw-dir docs/results/raw
+
+# ladění na sadě dev do jiného souboru
+python3 scenarios/measure.py --set dev --out docs/results/dev.csv
+
+# jen vybrané scénáře, přes port-forward
+python3 scenarios/measure.py --scenarios S07,S09 --a2a-url http://127.0.0.1:8083
+```
+
+- Výchozí výstup: `docs/results/measurement.csv` (připisuje se, hlavička jen poprvé).
+- **Model se přepíná v Gitu** (`agent/agent.yaml`, `declarative.modelConfig: sonnet`). Agenta spravuje ArgoCD se selfHeal, ruční `kubectl patch` vrátí.
+- Ceny nejsou ve skriptu (nejsou ověřené). Bez `--price-in/--price-out` zůstane `cost_usd` prázdné.
+- Tokeny: Kagent 0.10 dává usage nejspíš jen za poslední volání modelu. Skutečnou útratu ověř v Anthropic Console.
+- Diagnóza = poslední blok ```json v odpovědi. Chybějící nebo neplatný blok = `root_cause: unknown`.
+
 ## Ověření (úkol v issue #3)
 
 U každého scénáře zkontrolovat:
