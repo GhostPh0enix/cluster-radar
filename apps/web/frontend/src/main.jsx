@@ -1,0 +1,26 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+
+import Layout from "./Layout.jsx";
+import Home from "./pages/Home.jsx";
+import Certificates from "./pages/Certificates.jsx";
+import MetricsDoctor from "./pages/MetricsDoctor.jsx";
+import Settings from "./pages/Settings.jsx";
+import "./styles.css";
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="moduly/certifikaty" element={<Certificates />} />
+          <Route path="moduly/diagnostika-metrik" element={<MetricsDoctor />} />
+          <Route path="nastaveni" element={<Settings />} />
+          <Route path="*" element={<Home />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  </React.StrictMode>,
+);

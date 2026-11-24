@@ -1,6 +1,6 @@
 # ArgoCD Application cluster-radar-web: jen web (spec 50). Jádro vypnuto, nasazuje ho Application cluster-radar.
-# Web aplikace zatím v apps/web neexistuje: webBackend.enabled nech false, dokud CI nevytvoří image web-backend
-# (jinak ImagePullBackOff). Pak zapni backend, případně frontend a HTTPRoute.
+# Web je v apps/web (jeden image "web", viz apps/web/README.md). Zapnout až po vytvoření Secretu
+# cluster-radar/web-basic-auth (jinak CreateContainerConfigError): webBackend.enabled a web.httpRoute.enabled na true.
 
 components:
   certCheck:

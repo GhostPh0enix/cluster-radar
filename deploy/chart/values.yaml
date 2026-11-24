@@ -93,7 +93,7 @@ components:
   webBackend:
     enabled: false
     name: web-backend
-    image: web-backend
+    image: web              # apps/web/Dockerfile (backend + sestavený frontend)
     kubeApi: false
     env:
       CERT_CHECK_URL: http://cert-check.cluster-radar.svc:8080
