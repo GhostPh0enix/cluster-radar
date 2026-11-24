@@ -93,11 +93,16 @@ Hosty `*.78-128-235-166.sslip.io` se veřejně přeloží na IP ingress LB. List
 |---|---|---|---|---|
 | C00 | `cc-ok` | Gateway | žádná | vše pass |
 | C01 | `cc-expiring` | Gateway | vyprší za 10 dní | CC2 warn |
-| C02 | `cc-expired` | Gateway | vypršel před 2 dny | CC2 fail |
+| C02 | `cc-expired` | Gateway | vypršel před 2 dny; Envoy Gateway ho odmítne, listener neběží | CC2, CC4, CC5 fail |
 | C03 | `cc-wrongsan` | Gateway | certifikát pro `shop.example.com` | CC2 fail |
 | C04 | `cc-mismatch` | Ingress `legacy-mismatch` | Secret platný, Gateway vrací jiný certifikát | CC4 fail (cíl z Gateway projde) |
 | C05 | `cc-503` | Gateway | HTTPRoute na Service bez endpointů | CC5 fail |
 | C06 | `cc-nosecret` | Ingress `missing-secret` | Secret neexistuje, host nemá listener | CC1 fail, CC2/CC4 skip, CC5 fail |
 | C07 | `cc-nodns.cluster-radar.invalid` | Ingress `no-dns` | host se nepřeloží | CC3 fail, CC4/CC5 skip |
+
+Ověřeno 25. 11. 2026 na clusteru: všech 8 cílů odpovídá tabulce.
+
+Vedlejší efekty: aplikace `ingress` (infra) je v ArgoCD Degraded kvůli listeneru `https-cc-expired`
+(ResolvedRefs=False, záměrně). Aplikace `cluster-radar-scenarios` zůstává Progressing kvůli Ingressům bez controlleru.
 
 Stejný přehled je ve webu na stránce Testovací scénáře.
