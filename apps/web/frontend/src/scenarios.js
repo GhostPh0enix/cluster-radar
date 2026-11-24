@@ -99,8 +99,8 @@ export const CERT_SCENARIOS = [
   },
   {
     id: "C02", host: `cc-expired.${SSLIP}`, source: "Gateway radar / https-cc-expired", title: "Certifikát vypršel",
-    setup: "Certifikát vypršel před 2 dny, Gateway ho pořád vrací.",
-    expect: { secret_present: "pass", secret_validity: "fail", dns_resolve: "pass", tls_match: "pass", http_reachable: "pass" },
+    setup: "Certifikát v Secretu vypršel před 2 dny. Envoy Gateway vypršený certifikát odmítne (listener ResolvedRefs=False), host proto vůbec nefunguje.",
+    expect: { secret_present: "pass", secret_validity: "fail", dns_resolve: "pass", tls_match: "fail", http_reachable: "fail" },
     result: "fail",
   },
   {
