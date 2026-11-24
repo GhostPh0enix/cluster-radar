@@ -157,9 +157,10 @@ def count_tool_calls(result: dict) -> int:
 def token_usage(result: dict) -> tuple[int | None, int | None]:
     """Součet tokenů ze všech zpráv historie, které nesou usage metadata.
 
-    Kagent 0.10 dává `adk_usage_metadata` do metadat úlohy (nejspíš jen poslední volání
-    modelu) a případně do jednotlivých zpráv. Pokud zprávy usage nemají, vrátí hodnotu
-    z metadat úlohy. Zdroj pravdy pro útratu je Anthropic Console.
+    Kagent 0.10 dává `adk_usage_metadata` do metadat úlohy (jen poslední volání modelu)
+    a do každé zprávy agenta (jedno volání modelu = jedna zpráva). Ověřeno 24. 11. 2026:
+    součet přes historii = všechna volání běhu. Pokud zprávy usage nemají, vrátí hodnotu
+    z metadat úlohy. Prompt caching součet nerozlišuje, zdroj pravdy je Anthropic Console.
     """
     keys = ("adk_usage_metadata", "kagent_usage_metadata")
     prompt = candidates = 0

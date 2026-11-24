@@ -71,7 +71,7 @@ python3 scenarios/measure.py --scenarios S07,S09 --a2a-url http://127.0.0.1:8083
 - Výchozí výstup: `docs/results/measurement.csv` (připisuje se, hlavička jen poprvé).
 - **Model se přepíná v Gitu** (`agent/agent.yaml`, `declarative.modelConfig: sonnet`). Agenta spravuje ArgoCD se selfHeal, ruční `kubectl patch` vrátí.
 - Ceny nejsou ve skriptu (nejsou ověřené). Bez `--price-in/--price-out` zůstane `cost_usd` prázdné.
-- Tokeny: Kagent 0.10 dává usage nejspíš jen za poslední volání modelu. Skutečnou útratu ověř v Anthropic Console.
+- Tokeny: součet `adk_usage_metadata` ze všech zpráv historie = všechna volání modelu v běhu (metadata úlohy mají jen poslední volání). Prompt caching se nerozlišuje, skutečnou útratu ověř v Anthropic Console.
 - Diagnóza = poslední blok ```json v odpovědi. Chybějící nebo neplatný blok = `root_cause: unknown`.
 
 ## Ověření (úkol v issue #3)

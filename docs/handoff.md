@@ -16,7 +16,7 @@ Pro novou session (člověk i Claude) na jiném počítači. Doplňuje `docs/nas
 4. Do nové session Claude Code vlož:
    > Pokračuj podle `docs/handoff.md` v repu cluster-radar. Cluster je dostupný přes jump server
    > `ssh -i ~/.ssh/claude_jump debian@78.128.235.70` (kubectl, helm a kubeconfig jsou tam).
-   > Infra repo je metacentrum-cloud-repo. Nejdřív otestuj `scenarios/measure.py` na S07 a S10.
+   > Infra repo je metacentrum-cloud-repo. Dodržuj pravidla připojování v `CLAUDE.md`. Další krok: měření se Sonnetem (spec 31).
 
 ## Kde to je
 
@@ -38,18 +38,14 @@ Funguje (ověřeno 23. 11. na clusteru):
 - Scénáře S00–S10 se v Prometheu chovají podle spec 30. S08 vygeneruje NetworkPolicy přes Kyverno GeneratingPolicy.
 - Agent s Haiku: 11/11 správně (`docs/results/smoke-haiku-2026-11-23.csv`).
 
-Nepushnuté / neověřené:
-- Commit `5440811` (`scenarios/measure.py`, `docs/results/`) a tento soubor jsou v lokálním `main` u Jakuba na domácím PC. **Pokud nejsou na GitLabu, je potřeba je pushnout z domácího PC, jinak se ztratí.**
-- `scenarios/measure.py` je otestovaný jen lokálně (parsování), na clusteru ještě neběžel.
+- `scenarios/measure.py` ověřen 24. 11. na S07 a S10 (Haiku, 2/2). Tokeny: metadata úlohy mají jen poslední volání modelu, každá zpráva historie má své volání, skript je sčítá (S07: 5 volání, 43 273 in / 4 489 out).
 
 ## Další kroky (v tomto pořadí)
 
-1. **Otestovat `measure.py`** z jump serveru (repo tam není, zkopíruj adresář `scenarios/`):
+1. Spouštění `measure.py` z jump serveru (repo tam není, posílá se v témže SSH spojení, viz `CLAUDE.md`):
    ```
-   scp -i ~/.ssh/claude_jump -r scenarios debian@78.128.235.70:/tmp/cr/
-   ssh -i ~/.ssh/claude_jump debian@78.128.235.70 'cd /tmp/cr && python3 scenarios/measure.py --scenarios S07,S10 --out /tmp/cr/test.csv --raw-dir /tmp/cr/raw'
+   tar cf - scenarios | ssh -i ~/.ssh/claude_jump debian@78.128.235.70 'rm -rf /tmp/cr && mkdir -p /tmp/cr && tar xf - -C /tmp/cr && cd /tmp/cr && python3 scenarios/measure.py --scenarios S07,S10 --out /tmp/cr/test.csv --raw-dir /tmp/cr/raw; cat /tmp/cr/test.csv'
    ```
-   Ověřit hlavně tokeny: jestli `adk_usage_metadata` v historii zpráv dává součet za celý běh, nebo jen poslední volání (porovnat s Anthropic Console).
 2. **Měření podle spec 31** (sada `test` = S03, S04, S06, S08, Sonnet, 3 běhy): v `agent/agent.yaml` nastavit `declarative.modelConfig: sonnet`, commit + push, počkat na sync, pak
    `python3 scenarios/measure.py --set test --runs 3 --price-in <USD> --price-out <USD>`. Ceny vzít z aktuálního ceníku Anthropic. Výsledek do `docs/results/measurement.csv`, pak modelConfig zpět na `haiku`. Rozpočet klíče je 100 USD.
 3. **DoD spec 40**: sada `dev` se Sonnetem, min. 6/7 správně.
@@ -69,7 +65,7 @@ Nepushnuté / neověřené:
 - podinfo potřebuje `runAsUser: 100` (image má uživatele jménem).
 - Agent přes A2A bez port-forwardu: `kubectl create --raw /api/v1/namespaces/kagent/services/kagent-controller:8083/proxy/api/a2a/kagent/scrape-investigator/ -f q.json` (JSON-RPC `message/send`).
 - Na jump serveru nepoužívat `pkill -f port-forward` uvnitř `ssh '...'`, zabije i vlastní SSH session.
-- Síť: 23.–24. 11. byly MUNI a e-INFRA Brno (147.251.x, 78.128.235.x) z domácí IP 78.80.81.157 nedostupné. Provoz se ztrácel za `nix2-100ge.cesnet.cz`, odjinud to fungovalo. Pokud to bude trvat, nahlásit podpoře e-INFRA.
+- Síť: 23.–24. 11. byly MUNI a e-INFRA Brno (147.251.x, 78.128.235.x) z domácí IP 78.80.81.157 nedostupné (provoz se ztrácel za `nix2-100ge.cesnet.cz`), přes VPN to jde. Nejspíš blokace IP anti-DDoS ochranou po opakovaných spojeních. **Pravidla pro připojování jsou v `CLAUDE.md`: minimum spojení, žádné retry smyčky.**
 
 ## Tajné údaje k přenesení
 
