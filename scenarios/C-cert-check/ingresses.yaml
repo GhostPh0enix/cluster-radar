@@ -1,11 +1,15 @@
 # Ingressy jen jako "deklarace" TLS hostu (v clusteru není ingress controller). cert-check z nich bere cíle
 # (spec 20: spec.tls[].hosts + secretName) a kontroluje veřejnou adresu hostu.
+# Bez controlleru nemají status.loadBalancer, ArgoCD je ukazuje jako Progressing. Proto jsou v poslední
+# sync wave (2): na jejich health už nic nečeká a generátor certifikátů (wave 1) proběhne dřív.
 
 # C04: Ingress tvrdí, že host používá certifikát ze Secretu cc-mismatch-legacy-tls (platný, host v SAN),
 # ale Gateway na tomto hostu vrací jiný certifikát (cc-mismatch-tls). CC4 tls_match = fail.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
   name: legacy-mismatch
 spec:
   tls:
@@ -21,6 +25,8 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
   name: missing-secret
 spec:
   tls:
@@ -36,6 +42,8 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
   name: no-dns
 spec:
   tls:

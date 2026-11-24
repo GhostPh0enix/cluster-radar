@@ -1,5 +1,6 @@
-# Job, který vytvoří self-signed certifikáty (gen_certs.py) v scn-cert. Běží po každém syncu ArgoCD
-# (hook PostSync), takže "vyprší za 10 dní" je vždy relativně k poslednímu syncu.
+# Job, který vytvoří self-signed certifikáty (gen_certs.py) v scn-cert. Běží při každém syncu ArgoCD
+# (hook Sync, wave 1), takže "vyprší za 10 dní" je vždy relativně k poslednímu syncu.
+# Ne PostSync: ten čeká na health všech zdrojů a Ingressy bez ingress controlleru nikdy nejsou Healthy.
 # Práva jen na Secrety v namespace scn-cert.
 apiVersion: v1
 kind: ServiceAccount
@@ -32,7 +33,8 @@ kind: Job
 metadata:
   name: cert-generator
   annotations:
-    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "1"
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   backoffLimit: 2
