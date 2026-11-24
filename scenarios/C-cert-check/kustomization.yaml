@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Scénáře pro modul 1 (cert-check, spec 20): C00–C07 v jednom namespace scn-cert.
+# Certifikáty jsou self-signed, vytváří je Job (gen_certs.py) mimo cert-manager.
+# Listenery cc-* jsou v Gateway radar v infra repu (platform/manifests/ingress/gateway.yaml).
+namespace: scn-cert
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+  - generator.yaml
+  - routes.yaml
+  - ingresses.yaml
+
+configMapGenerator:
+  - name: cert-generator-script
+    files:
+      - gen_certs.py

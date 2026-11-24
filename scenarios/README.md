@@ -81,3 +81,23 @@ U každého scénáře zkontrolovat:
 2. Prometheus `/api/v1/targets` ukazuje očekávaný stav (u S05–S09 `lastError`),
 3. S07 a S08: `hubble observe --namespace scn-0X --verdict DROPPED` ukazuje zahozené flows z `monitoring`,
 4. S09: Hubble ukazuje `FORWARDED`.
+
+## Scénáře modulu 1: certifikáty (`C-cert-check`, namespace `scn-cert`)
+
+Self-signed certifikáty mimo cert-manager. Vytváří je Job `cert-generator` (hook PostSync, image cert-check,
+skript `gen_certs.py`) při každém syncu, takže v Gitu nejsou klíče a "vyprší za 10 dní" platí pořád.
+Hosty `*.78-128-235-166.sslip.io` se veřejně přeloží na IP ingress LB. Listenery `https-cc-*` jsou v Gateway
+`radar` v infra repu (`platform/manifests/ingress/gateway.yaml`), Secrety jim zpřístupňuje ReferenceGrant.
+
+| ID | Host | Zdroj | Porucha | Očekávání (CC1–CC5) |
+|---|---|---|---|---|
+| C00 | `cc-ok` | Gateway | žádná | vše pass |
+| C01 | `cc-expiring` | Gateway | vyprší za 10 dní | CC2 warn |
+| C02 | `cc-expired` | Gateway | vypršel před 2 dny | CC2 fail |
+| C03 | `cc-wrongsan` | Gateway | certifikát pro `shop.example.com` | CC2 fail |
+| C04 | `cc-mismatch` | Ingress `legacy-mismatch` | Secret platný, Gateway vrací jiný certifikát | CC4 fail (cíl z Gateway projde) |
+| C05 | `cc-503` | Gateway | HTTPRoute na Service bez endpointů | CC5 fail |
+| C06 | `cc-nosecret` | Ingress `missing-secret` | Secret neexistuje, host nemá listener | CC1 fail, CC2/CC4 skip, CC5 fail |
+| C07 | `cc-nodns.cluster-radar.invalid` | Ingress `no-dns` | host se nepřeloží | CC3 fail, CC4/CC5 skip |
+
+Stejný přehled je ve webu na stránce Testovací scénáře.

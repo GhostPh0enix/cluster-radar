@@ -1,0 +1,48 @@
+# Ingressy jen jako "deklarace" TLS hostu (v clusteru není ingress controller). cert-check z nich bere cíle
+# (spec 20: spec.tls[].hosts + secretName) a kontroluje veřejnou adresu hostu.
+
+# C04: Ingress tvrdí, že host používá certifikát ze Secretu cc-mismatch-legacy-tls (platný, host v SAN),
+# ale Gateway na tomto hostu vrací jiný certifikát (cc-mismatch-tls). CC4 tls_match = fail.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: legacy-mismatch
+spec:
+  tls:
+    - hosts: [cc-mismatch.78-128-235-166.sslip.io]
+      secretName: cc-mismatch-legacy-tls
+  rules:
+    - host: cc-mismatch.78-128-235-166.sslip.io
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: podinfo, port: {number: 9898}}}}
+---
+# C06: Secret neexistuje. CC1 fail, CC2 a CC4 skip.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: missing-secret
+spec:
+  tls:
+    - hosts: [cc-nosecret.78-128-235-166.sslip.io]
+      secretName: cc-nosecret-tls
+  rules:
+    - host: cc-nosecret.78-128-235-166.sslip.io
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: podinfo, port: {number: 9898}}}}
+---
+# C07: Host se v DNS nepřeloží (doména .invalid). CC3 fail, CC4 a CC5 skip.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: no-dns
+spec:
+  tls:
+    - hosts: [cc-nodns.cluster-radar.invalid]
+      secretName: cc-nodns-tls
+  rules:
+    - host: cc-nodns.cluster-radar.invalid
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: podinfo, port: {number: 9898}}}}

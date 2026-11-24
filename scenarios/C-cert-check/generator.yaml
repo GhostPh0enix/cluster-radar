@@ -1,0 +1,69 @@
+# Job, který vytvoří self-signed certifikáty (gen_certs.py) v scn-cert. Běží po každém syncu ArgoCD
+# (hook PostSync), takže "vyprší za 10 dní" je vždy relativně k poslednímu syncu.
+# Práva jen na Secrety v namespace scn-cert.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cert-generator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cert-generator
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cert-generator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cert-generator
+subjects:
+  - kind: ServiceAccount
+    name: cert-generator
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cert-generator
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      serviceAccountName: cert-generator
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gen
+          # Image cert-check má Python, cryptography a kubernetes klienta.
+          image: registry.gitlab.com/gh0stph0enix/cluster-radar/cert-check:main
+          imagePullPolicy: Always
+          command: ["python", "/scripts/gen_certs.py"]
+          env:
+            - {name: NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: HOST_SUFFIX, value: 78-128-235-166.sslip.io}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: scripts
+          configMap:
+            name: cert-generator-script

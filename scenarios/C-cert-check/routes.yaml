@@ -1,0 +1,52 @@
+# Cesty z Gateway "radar" (infra repo, listenery cc-*) na podinfo v scn-cert.
+# Hosty *.78-128-235-166.sslip.io se veřejně přeloží na IP ingress LB, nepotřebují DNS záznam.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: radar-gateway-tls
+spec:
+  # Listenery Gateway radar (envoy-gateway-system) smí použít Secrety z tohoto namespace.
+  from:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: envoy-gateway-system
+  to:
+    - group: ""
+      kind: Secret
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podinfo
+spec:
+  parentRefs:
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-cc-ok}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-cc-expiring}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-cc-expired}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-cc-wrongsan}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-cc-mismatch}
+  rules:
+    - backendRefs:
+        - {name: podinfo, port: 9898}
+---
+# C05: Service bez endpointů (selector nesedí na žádný pod) -> Envoy vrací 503.
+apiVersion: v1
+kind: Service
+metadata:
+  name: podinfo-broken
+spec:
+  selector:
+    app: podinfo-v0
+  ports:
+    - {name: http, port: 9898, targetPort: 9898}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: podinfo-broken
+spec:
+  parentRefs:
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-cc-503}
+  rules:
+    - backendRefs:
+        - {name: podinfo-broken, port: 9898}
