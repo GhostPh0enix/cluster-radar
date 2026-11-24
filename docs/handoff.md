@@ -46,8 +46,7 @@ Funguje (ověřeno 23. 11. na clusteru):
    ```
    tar cf - scenarios | ssh -i ~/.ssh/claude_jump debian@78.128.235.70 'rm -rf /tmp/cr && mkdir -p /tmp/cr && tar xf - -C /tmp/cr && cd /tmp/cr && python3 scenarios/measure.py --scenarios S07,S10 --out /tmp/cr/test.csv --raw-dir /tmp/cr/raw; cat /tmp/cr/test.csv'
    ```
-2. **Měření podle spec 31** (sada `test` = S03, S04, S06, S08, Sonnet, 3 běhy): v `agent/agent.yaml` nastavit `declarative.modelConfig: sonnet`, commit + push, počkat na sync, pak
-   `python3 scenarios/measure.py --set test --runs 3 --price-in <USD> --price-out <USD>`. Ceny vzít z aktuálního ceníku Anthropic. Výsledek do `docs/results/measurement.csv`, pak modelConfig zpět na `haiku`. Rozpočet klíče je 100 USD.
+2. ~~Měření podle spec 31~~ hotovo 24. 11.: 12/12, prům. 21 s a 0,095 USD na běh (`docs/results/measurement.csv`).
 3. **DoD spec 40**: sada `dev` se Sonnetem, min. 6/7 správně.
 4. **scrape-check** (Jana, spec 30) až bude v repu: `components.scrapeCheck.enabled: true` v `deploy/chart/values.yaml` a odkomentovat `scrape-check` v `agent/agent.yaml`.
 5. **Web** (spec 50, nepřiřazeno): po vzniku `apps/web` zapnout ve `values-web.yaml`, vytvořit Secret `cluster-radar/web-basic-auth`.

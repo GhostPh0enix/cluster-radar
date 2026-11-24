@@ -1,0 +1,13 @@
+scenario,run,model,expected,root_cause,correct,confidence,duration_s,tool_calls,input_tokens,output_tokens,cost_usd
+S03,1,claude-sonnet-5-5,monitor_port_mismatch,monitor_port_mismatch,true,high,15.0,5,24328,2062,0.0693
+S03,2,claude-sonnet-5-5,monitor_port_mismatch,monitor_port_mismatch,true,high,12.5,5,19356,1765,0.0564
+S03,3,claude-sonnet-5-5,monitor_port_mismatch,monitor_port_mismatch,true,high,16.3,5,24349,1988,0.0686
+S04,1,claude-sonnet-5-5,monitor_not_selected_by_prometheus,monitor_not_selected_by_prometheus,true,high,21.0,8,31976,3106,0.0950
+S04,2,claude-sonnet-5-5,monitor_not_selected_by_prometheus,monitor_not_selected_by_prometheus,true,high,14.5,6,21479,2084,0.0638
+S04,3,claude-sonnet-5-5,monitor_not_selected_by_prometheus,monitor_not_selected_by_prometheus,true,high,18.4,7,21551,2735,0.0705
+S06,1,claude-sonnet-5-5,app_not_exposing_metrics,app_not_exposing_metrics,true,high,16.9,8,23088,2360,0.0698
+S06,2,claude-sonnet-5-5,app_not_exposing_metrics,app_not_exposing_metrics,true,high,18.3,7,23173,2656,0.0729
+S06,3,claude-sonnet-5-5,app_not_exposing_metrics,app_not_exposing_metrics,true,high,22.1,9,35043,2980,0.0999
+S08,1,claude-sonnet-5-5,kyverno_policy,kyverno_policy,true,high,31.4,12,60847,4024,0.1619
+S08,2,claude-sonnet-5-5,kyverno_policy,kyverno_policy,true,high,35.7,14,51266,4562,0.1482
+S08,3,claude-sonnet-5-5,kyverno_policy,kyverno_policy,true,high,31.5,13,62425,4161,0.1665
