@@ -10,13 +10,13 @@ components:
   scrapeCheck:
     enabled: false
   webBackend:
-    enabled: false
+    enabled: true
   webFrontend:
     enabled: false
 
 web:
   httpRoute:
-    enabled: false
+    enabled: true
     hostname: radar.gphoenix.eu
     # Gateway "radar" z infra repa (platform/manifests/ingress/gateway.yaml), listener https.
     parentRefs:
