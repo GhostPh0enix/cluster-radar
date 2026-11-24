@@ -100,7 +100,7 @@ function Result({ inv }) {
 export default function MetricsDoctor() {
   const [params, setParams] = useSearchParams();
   const { data: history, reload } = useApi("/investigations", 0);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(() => params.get("q") || "");
   const [current, setCurrent] = useState(null);
   const [error, setError] = useState(null);
   const selectedId = params.get("id");

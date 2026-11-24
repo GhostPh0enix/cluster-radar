@@ -1,64 +1,65 @@
-/* Cluster Radar: tokeny podle designu Wopro Sales (DM Sans, zaoblení 12–16 px, brand teal),
-   rozložení podle Nafakturu (boční panel + horní lišta). Výchozí je tmavý motiv. */
-
+/* Cluster Radar: písmo DM Sans, zaoblení 12–16 px (Wopro Sales), rozložení podle Nafakturu.
+   Barva: tlumená fialová (levandulová), v tmavém motivu nepálí do očí. Výchozí je tmavý motiv. */
 :root,
 :root[data-theme="dark"] {
-  --canvas: #0d1210;
-  --sidebar: #111815;
-  --surface: #151d1a;
-  --surface-muted: #1a2420;
-  --surface-hover: #1e2a25;
-  --surface-sunken: #0f1613;
-  --line: #222e29;
-  --line-strong: #2c3a34;
-  --ink-strong: #f1f5f2;
-  --ink: #dfe7e2;
-  --ink-soft: #b3c1b9;
-  --ink-muted: #8a9890;
-  --ink-faint: #64716a;
-  --brand-50: #0f2a25;
-  --brand-100: #143630;
-  --brand-300: #3f8f80;
-  --brand-400: #45bca8;
-  --brand-500: #1aa795;
-  --brand-600: #168f7d;
-  --brand-ink: #7fe0cd;
-  --ok: #3fb67f;
-  --ok-bg: #12291e;
-  --warn: #e0a640;
-  --warn-bg: #2d2412;
-  --fail: #e2645f;
-  --fail-bg: #2f1716;
-  --info: #5aa7e6;
-  --info-bg: #13263a;
-  --violet: #a78bfa;
-  --violet-bg: #231d3a;
+  --canvas: #0e0f14;
+  --sidebar: #12131a;
+  --surface: #161821;
+  --surface-muted: #1b1d28;
+  --surface-hover: #212432;
+  --surface-sunken: #10121a;
+  --line: #232636;
+  --line-strong: #2d3144;
+  --ink-strong: #f2f2f7;
+  --ink: #e1e2ea;
+  --ink-soft: #b8bacb;
+  --ink-muted: #8b8ea3;
+  --ink-faint: #626579;
+  --brand-50: #1c1934;
+  --brand-100: #29234d;
+  --brand-300: #6f5fd0;
+  --brand-400: #a594f9;
+  --brand-500: #7c6af2;
+  --brand-600: #6a57e0;
+  --brand-ink: #c9bfff;
+  --brand-glow: rgb(124 106 242 / 0.30);
+  --ok: #4cc38a;
+  --ok-bg: #13281f;
+  --warn: #e5b04a;
+  --warn-bg: #2c2414;
+  --fail: #f07178;
+  --fail-bg: #311a1e;
+  --info: #6cb4f0;
+  --info-bg: #14253a;
+  --violet: #f0a3d4;
+  --violet-bg: #33192c;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.18);
   --overlay: rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --canvas: #f8f8f5;
-  --sidebar: #fffefa;
-  --surface: #fffefa;
-  --surface-muted: #f5f7f3;
-  --surface-hover: #f0f4ef;
-  --surface-sunken: #f0f2ed;
-  --line: #edf0eb;
-  --line-strong: #e1e8e1;
-  --ink-strong: #2e4136;
-  --ink: #33473b;
-  --ink-soft: #4f6257;
-  --ink-muted: #6f7e75;
-  --ink-faint: #a2b0a6;
-  --brand-50: #eaf7f2;
-  --brand-100: #d8efe8;
-  --brand-300: #8fcfbf;
-  --brand-400: #45bca8;
-  --brand-500: #1aa795;
-  --brand-600: #168f7d;
-  --brand-ink: #117d70;
+  --canvas: #f7f7fa;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f4f4f8;
+  --surface-hover: #eeeef5;
+  --surface-sunken: #f1f1f6;
+  --line: #ebebf2;
+  --line-strong: #e0e0eb;
+  --ink-strong: #1f2030;
+  --ink: #2c2d40;
+  --ink-soft: #4a4c63;
+  --ink-muted: #6c6e85;
+  --ink-faint: #a0a2b5;
+  --brand-50: #f1eefe;
+  --brand-100: #e4defd;
+  --brand-300: #b3a6f6;
+  --brand-400: #8b78f0;
+  --brand-500: #6c56e6;
+  --brand-600: #5a45d1;
+  --brand-ink: #4b37b8;
+  --brand-glow: rgb(108 86 230 / 0.25);
   --ok: #2f7c57;
   --ok-bg: #e4f4eb;
   --warn: #9e6a1d;
@@ -67,10 +68,10 @@
   --fail-bg: #fbe8e7;
   --info: #177fce;
   --info-bg: #e5f1fb;
-  --violet: #7659c6;
-  --violet-bg: #f1edfd;
-  --shadow: 0 1px 2px rgb(35 53 45 / 0.06), 0 6px 18px rgb(35 53 45 / 0.06);
-  --overlay: rgb(35 53 45 / 0.38);
+  --violet: #b03a85;
+  --violet-bg: #fbe9f4;
+  --shadow: 0 1px 2px rgb(31 32 48 / 0.06), 0 6px 18px rgb(31 32 48 / 0.06);
+  --overlay: rgb(31 32 48 / 0.38);
   color-scheme: light;
 }
 
@@ -100,7 +101,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   border-right: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; }
-.brand img { width: 38px; height: 38px; border-radius: 10px; }
+.brand img { width: 40px; height: 40px; }
 .brand-name { font-size: 19px; font-weight: 700; color: var(--ink-strong); letter-spacing: -0.01em; line-height: 1.1; }
 .brand-name span { color: var(--brand-400); }
 .brand-sub { font-size: 11.5px; color: var(--ink-muted); }
@@ -201,7 +202,7 @@ h2 { margin: 0; font-size: 16px; color: var(--ink-strong); }
 .btn:hover { background: var(--surface-hover); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .55; cursor: default; }
-.btn-primary { background: var(--brand-500); border-color: var(--brand-500); color: #fff; box-shadow: 0 6px 18px rgb(26 167 149 / 0.25); }
+.btn-primary { background: var(--brand-500); border-color: var(--brand-500); color: #fff; box-shadow: 0 6px 18px var(--brand-glow); }
 .btn-primary:hover { background: var(--brand-600); }
 .btn-block { width: 100%; height: 42px; }
 .btn-ghost { background: transparent; border-color: transparent; }

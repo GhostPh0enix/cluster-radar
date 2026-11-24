@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, ChevronRight, Home, Moon, Settings, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { Activity, ChevronRight, FlaskConical, Home, Moon, Settings, ShieldCheck, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { useApi } from "./api.js";
@@ -14,12 +14,14 @@ const NAV = [
       { to: "/moduly/diagnostika-metrik", label: "Diagnostika metrik", icon: Activity, badge: "agent" },
     ],
   },
+  { section: "Testování", items: [{ to: "/scenare", label: "Testovací scénáře", icon: FlaskConical }] },
 ];
 
 const CRUMBS = {
   "/": [],
   "/moduly/certifikaty": ["Moduly", "Certifikáty"],
   "/moduly/diagnostika-metrik": ["Moduly", "Diagnostika metrik"],
+  "/scenare": ["Testování", "Testovací scénáře"],
   "/nastaveni": ["Nastavení"],
 };
 

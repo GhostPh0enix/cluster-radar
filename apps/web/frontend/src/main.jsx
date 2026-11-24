@@ -7,6 +7,7 @@ import Home from "./pages/Home.jsx";
 import Certificates from "./pages/Certificates.jsx";
 import MetricsDoctor from "./pages/MetricsDoctor.jsx";
 import Settings from "./pages/Settings.jsx";
+import Scenarios from "./pages/Scenarios.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
@@ -17,6 +18,7 @@ createRoot(document.getElementById("root")).render(
           <Route index element={<Home />} />
           <Route path="moduly/certifikaty" element={<Certificates />} />
           <Route path="moduly/diagnostika-metrik" element={<MetricsDoctor />} />
+          <Route path="scenare" element={<Scenarios />} />
           <Route path="nastaveni" element={<Settings />} />
           <Route path="*" element={<Home />} />
         </Route>
