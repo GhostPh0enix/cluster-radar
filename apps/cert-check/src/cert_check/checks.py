@@ -1,8 +1,9 @@
 """Checks CC1–CC5 (spec 20). Each returns a finding dict (spec 01) plus data for later checks."""
 
-import concurrent.futures
 import socket
 import ssl
+import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -15,10 +16,9 @@ from .discovery import Target
 CHECKS = ["secret_present", "secret_validity", "dns_resolve", "tls_match", "http_reachable"]
 MAX_RESULT = 2000
 
-# getaddrinfo cannot be cancelled: after CC3 times out the thread keeps waiting for the system resolver
-# (typically a few more seconds). The pool is larger than CERT_CHECK_CONCURRENCY (default 10) so that
-# a few hanging lookups do not starve the next targets.
-_dns_pool = concurrent.futures.ThreadPoolExecutor(max_workers=32, thread_name_prefix="dns")
+# getaddrinfo cannot be cancelled. Each lookup runs in its own daemon thread, so the timeout counts from
+# the start of *this* lookup: hanging lookups for other hosts cannot delay it (no shared pool to saturate).
+# A hung thread ends on its own when the system resolver gives up.
 
 
 def _cut(s: str) -> str:
@@ -90,8 +90,12 @@ def cc2_secret_validity(t: Target, cd: CertData, now: datetime | None = None) ->
     in_san = certs.host_in_san(t.host, cd.leaf)
     sans = certs.san_dns_names(cd.leaf)
     ev = [("k8s", f"secret {t.secret_ref} tls.crt notAfter, SAN",
-           f"notAfter={_iso(cd.not_after)}, days_left={days}, SAN={','.join(sans) or '-'}")]
+           f"notBefore={_iso(cd.leaf.not_valid_before_utc)}, notAfter={_iso(cd.not_after)}, "
+           f"days_left={days}, SAN={','.join(sans) or '-'}")]
     problems = []
+    nb = cd.leaf.not_valid_before_utc
+    if nb > now:
+        problems.append(f"certifikát ještě neplatí (platí od {_iso(nb)})")
     if days < 0:
         problems.append(f"certifikát vypršel {_iso(cd.not_after)}")
     elif days < 7:
@@ -124,13 +128,22 @@ def cc3_dns_resolve(t: Target, cfg: Config) -> tuple[dict, list[str]]:
     q = f"getaddrinfo {t.host}"
     if t.host.startswith("*."):
         return finding(t, c, "fail", f"Wildcard host {t.host} nelze přeložit.", [("dns", q, "wildcard")]), []
-    fut = _dns_pool.submit(_getaddrinfo, t.host, cfg.tls_port)
-    try:
-        ips = fut.result(timeout=cfg.timeout_s)
-    except concurrent.futures.TimeoutError:
+    box: dict = {}
+
+    def lookup():
+        try:
+            box["ips"] = _getaddrinfo(t.host, cfg.tls_port)
+        except OSError as e:
+            box["err"] = e
+
+    th = threading.Thread(target=lookup, name=f"dns-{t.host}", daemon=True)
+    th.start()
+    th.join(cfg.timeout_s)
+    if th.is_alive():
         return finding(t, c, "fail", f"Překlad hostu {t.host} vypršel.", [("dns", q, "timeout")]), []
-    except OSError as e:
-        return finding(t, c, "fail", f"Host {t.host} se nepřeloží.", [("dns", q, str(e))]), []
+    if "err" in box:
+        return finding(t, c, "fail", f"Host {t.host} se nepřeloží.", [("dns", q, str(box["err"]))]), []
+    ips = box.get("ips") or []
     if not ips:
         return finding(t, c, "fail", f"Host {t.host} se nepřeloží.", [("dns", q, "no addresses")]), []
     return finding(t, c, "pass", f"Host {t.host} se přeloží na {', '.join(ips)}.", [("dns", q, ", ".join(ips))]), ips
@@ -196,7 +209,13 @@ def _http_status(ip: str, t: Target, cfg: Config) -> int:
                "Accept: */*\r\nConnection: close\r\n\r\n")
         s.sendall(req.encode("ascii"))
         buf = b""
+        # Whole answer within the timeout, not per recv(): a server sending 1 byte/s must not stall the run.
+        deadline = time.monotonic() + cfg.timeout_s
         while b"\r\n" not in buf and len(buf) < 8192:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("odpověď nepřišla celá v časovém limitu")
+            s.settimeout(left)
             chunk = s.recv(1024)
             if not chunk:
                 break
