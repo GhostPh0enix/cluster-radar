@@ -41,10 +41,17 @@ def fake_hubble(tmp_path):
             f"time.sleep({sleep})\n"
             f"sys.stdout.write({stdout!r})\n"
             f"sys.stderr.write({stderr!r})\n"
-            f"sys.exit({code})\n"
+            f"sys.exit({code})\n",
+            encoding="utf-8",
         )
         script.chmod(script.stat().st_mode | stat.S_IXUSR)
-        cfg = Config(hubble_bin=str(script), relay="relay.test:80", timeout_s=3)
+        binary = script
+        if os.name == "nt":
+            # Windows neumí shebang: obal skript do .cmd, který ho spustí stejným Pythonem.
+            binary = tmp_path / "hubble.cmd"
+            # chcp 65001: další řádky cmd čte jako UTF-8 (cesty s diakritikou).
+            binary.write_text(f'@chcp 65001 >nul\n@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
+        cfg = Config(hubble_bin=str(binary), relay="relay.test:80", timeout_s=3)
         return cfg
 
     make.args = lambda: json.load(open(tmp_path / "args.json"))
