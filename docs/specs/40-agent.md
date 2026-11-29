@@ -59,4 +59,5 @@ Limit klíče je 100 USD. Ladění s Haiku. Sonnet jen na měření (spec 31) a 
 - [x] ~~Agent běží lokálně na kind~~ nahrazeno: agent běží v cloud clusteru přes ArgoCD (spec 11 se nedělal, viz spec 11)
 - [x] V `agent.yaml` není žádný zakázaný nástroj
 - [x] Každá odpověď obsahuje platný JSON diagnózy
-- [ ] Sada `dev` se Sonnetem: správná `root_cause` v min. 6 ze 7 scénářů
+- [x] Sada `dev` se Sonnetem: správná `root_cause` v min. 6 ze 7 scénářů (29. 11.: **7/7**, `docs/results/dev-sonnet-2026-11-29.csv`)
+- [x] Nástroj `scrape_check` zapojený, sada `test` 3×: **12/12** (`docs/results/measurement-with-scrape-check.csv`)
