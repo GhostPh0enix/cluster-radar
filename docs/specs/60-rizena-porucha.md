@@ -1,6 +1,6 @@
 # 60 – Řízená porucha a ověření alertu (modul 3)
 
-**Osoba:** Jakub (platforma, scénáře, web), Adam (runner) · **Aplikace:** `apps/chaos-check` · **Stav:** implementováno 29. 11., čeká na ověření v clusteru
+**Osoba:** Jakub (platforma, scénáře, web), Adam (runner) · **Aplikace:** `apps/chaos-check` · **Stav:** nasazeno 29. 11., K1 a K4 ověřeny v clusteru (`docs/results/chaos.md`), K2 a K3 zatím ne
 
 **Cíl:** Na testovací službě vyvolat výpadek nástrojem pro chaos engineering. Ověřit, že se spustil očekávaný alert,
 že se služba obnovila a že alert zase zmizel. Když alert nepřijde, je to nález: slepé místo v alertingu.
@@ -110,4 +110,5 @@ Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy
 - [x] `apps/chaos-check`: runner, HTTP API, Dockerfile, README, unit testy (8)
 - [x] Chart: komponenta `chaosCheck`
 - [x] Web: stránka Řízená porucha (backend proxy na chaos-check, demo simulace)
-- [ ] Ověření K1–K4 na clusteru, výsledky do `docs/results/chaos.md`
+- [x] Ověření K1 a K4 na clusteru (`docs/results/chaos.md`)
+- [ ] Ověření K2 a K3 (NetworkChaos s Cilium)
