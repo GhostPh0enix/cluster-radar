@@ -26,7 +26,7 @@ spec:
          - up{namespace="<ns>", service="<svc>"}: žádná série = target neexistuje (problém konfigurace, krok 3), 0 = target down, 1 = up.
          - scrape_duration_seconds{namespace="<ns>", service="<svc>"}: blízko scrapeTimeout monitoru = timeout, téměř 0 = odmítnuté spojení nebo rychlá chyba.
          - count(count_over_time({namespace="<ns>", service="<svc>"}[10m])): existují série aplikace?
-         lastError z targets API nemáš. Rozliš příčinu podle monitoru (port, path), portů kontejneru, Hubble a scrape_duration_seconds.
+         lastError z targets API máš jen v evidenci SC7 ze scrape_check (prometheus_query_tool ho nevrací). Rozliš příčinu podle lastError, monitoru (port, path), portů kontejneru, Hubble a scrape_duration_seconds.
       5. Síť (target down nebo chybí): hubble_flows z Promethea (src_namespace monitoring, src_pod prefix prometheus) na pod a port Service za 5 min.
          - Žádné flows: Prometheus provoz nezkouší. Vrať se ke kroku 3.
          - DROPPED: najdi NetworkPolicy nebo CiliumNetworkPolicy v cílovém namespace (k8s_get_resources, k8s_get_resource_yaml). Zkontroluj labely generate.kyverno.io/* na politice (politiku vytvořilo Kyverno) a případně GeneratingPolicy (policies.kyverno.io) nebo ClusterPolicy.
@@ -80,15 +80,15 @@ spec:
             - k8s_get_events
             - prometheus_query_tool
             # prometheus_targets_tool NE: nemá filtr, vrací všechny targety (4 MB, prompt > 1M tokenů).
-      # scrape-check (spec 30) zatím není nasazený. Nedostupný MCP server shodí celý běh agenta
-      # ("failed to init MCP session"), proto je vypnutý. Po nasazení apps/scrape-check odkomentuj.
-      # - type: McpServer
-      #   mcpServer:
-      #     name: scrape-check
-      #     kind: RemoteMCPServer
-      #     apiGroup: kagent.dev
-      #     toolNames:
-      #       - scrape_check
+      # scrape-check (spec 30, apps/scrape-check). Pozor: nedostupný MCP server shodí celý běh agenta
+      # ("failed to init MCP session"), scrape-check musí běžet dřív než agent.
+      - type: McpServer
+        mcpServer:
+          name: scrape-check
+          kind: RemoteMCPServer
+          apiGroup: kagent.dev
+          toolNames:
+            - scrape_check
       - type: McpServer
         mcpServer:
           name: hubble-mcp

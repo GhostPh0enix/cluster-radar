@@ -7,6 +7,7 @@ import socket
 import socketserver
 import ssl
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -15,7 +16,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from cert_check import runner
 from cert_check.config import Config
+from cert_check.discovery import Target
 from cert_check.kube import SecretInfo
 
 NOW = datetime.now(timezone.utc)
@@ -166,3 +169,87 @@ def ingress(ns, name, tls):
 def cfg_for(server=None, resolve=None, timeout=2.0):
     return Config(resolve=resolve or {}, timeout_s=timeout, concurrency=4, interval_s=0,
                   tls_port=server.port if server else 443)
+
+
+# ---------- programmable raw TLS server (edge case tests) ---------------------------------------
+
+class RawServer:
+    """behaviour(sock_after_tls) handles the connection. mode=hang: accept TCP, never speak TLS."""
+
+    def __init__(self, tmp_path, cert_pem, key_pem, behaviour=None, mode="tls", alpn=None, chain_pem=b""):
+        crt, key = tmp_path / f"r{id(self)}.crt", tmp_path / f"r{id(self)}.key"
+        crt.write_bytes(cert_pem + chain_pem)
+        key.write_bytes(key_pem)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(crt, key)
+        if alpn:
+            ctx.set_alpn_protocols(alpn)
+        outer = self
+
+        class Hd(socketserver.BaseRequestHandler):
+            def handle(self):
+                if mode == "hang":
+                    time.sleep(10)
+                    return
+                try:
+                    s = ctx.wrap_socket(self.request, server_side=True)
+                    s.settimeout(5)
+                    (behaviour or (lambda s: None))(s)
+                except (OSError, ssl.SSLError):
+                    pass
+
+        self.srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Hd)
+        self.srv.daemon_threads = True
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        outer.port = self.port
+
+    def close(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+@pytest.fixture
+def raw(tmp_path):
+    made = []
+
+    def make(*a, **kw):
+        s = RawServer(tmp_path, *a, **kw)
+        made.append(s)
+        return s
+
+    yield make
+    for s in made:
+        s.close()
+
+
+def read_request(s):
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        ch = s.recv(1024)
+        if not ch:
+            break
+        buf += ch
+    return buf
+
+
+def respond(raw_bytes):
+    def b(s):
+        read_request(s)
+        s.sendall(raw_bytes)
+        s.close()
+    return b
+
+
+H_EDGE = "app.example.test"
+T_EDGE = Target("Ingress", "web", "app", H_EDGE, "web", "app-tls")
+
+
+def run_with(raw, pki, behaviour=None, secret_extra=None, timeout=2.0, **kw):
+    crt, key = pki.cert([H_EDGE])
+    srv = raw(crt, key, behaviour, **kw)
+    kube = FakeKube(secrets={("web", "app-tls"): tls_secret(secret_extra(crt) if secret_extra else crt)})
+    cfg = Config(resolve={H_EDGE: "127.0.0.1"}, timeout_s=timeout, interval_s=0, tls_port=srv.port)
+    t0 = time.monotonic()
+    tr = runner.check_target(T_EDGE, kube, cfg)
+    return tr, time.monotonic() - t0

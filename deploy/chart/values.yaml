@@ -30,6 +30,8 @@ components:
     kubeApi: true
     env:
       CERT_CHECK_INTERVAL_S: "3600"
+      # CC6 alert_present: pravidla alertů na vypršení (spec 20).
+      PROMETHEUS_URL: http://kps-kube-prometheus-stack-prometheus.monitoring:9090
       CERT_CHECK_TIMEOUT_S: "5"
       CERT_CHECK_CONCURRENCY: "10"
     clusterRules:
@@ -67,7 +69,7 @@ components:
 
   # Spec 30 (Jana). Aplikace zatím v repu není -> vypnuto. RBAC podle spec 30 (bez secrets).
   scrapeCheck:
-    enabled: false
+    enabled: true
     name: scrape-check
     image: scrape-check
     kubeApi: true

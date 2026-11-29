@@ -4,6 +4,7 @@ Modul 1 Cluster Radaru – kontrola certifikátů. Spec: `docs/specs/20-kontrola
 
 Pro každý TLS host z Ingress a Gateway API (HTTPRoute) provede 5 kontrol v pevném pořadí:
 `secret_present` → `secret_validity` → `dns_resolve` → `tls_match` → `http_reachable`.
+Navíc CC6 `alert_present`: existuje v Prometheu alert na vypršení certifikátu a má pro host data?
 Bez AI. V clusteru nic nemění. Z Secretu čte jen `tls.crt`, nikdy `tls.key`, obsah certifikátu neloguje.
 Pozn.: Kubernetes API neumí vrátit jen jeden klíč Secretu. `read_namespaced_secret` proto načte do paměti celý Secret
 (včetně `tls.key`); kód z něj okamžitě vezme jen `data["tls.crt"]` a objekt zahodí. Klíč se nikam nepředává ani neloguje.
@@ -20,6 +21,7 @@ Pozn.: Kubernetes API neumí vrátit jen jeden klíč Secretu. `read_namespaced_
 | `CERT_CHECK_INTERVAL_S` | `3600` | Automatický běh po startu a pak každých N s. `0` = vypnuto. Bez něj by `/metrics` a alert nefungovaly, dokud někdo neklikne v UI. |
 | `CERT_CHECK_TIMEOUT_S` | `5` | Timeout DNS, TLS handshake a HTTP (spec 20: 5 s). |
 | `CERT_CHECK_CONCURRENCY` | `10` | Kolik cílů se kontroluje paralelně. |
+| `PROMETHEUS_URL` | – | CC6 `alert_present`: Prometheus s pravidly alertů. Bez něj je CC6 `skip`. |
 | `PORT` | `8080` | Port HTTP serveru. |
 
 Kubernetes: v podu in-cluster config, jinak `~/.kube/config`.
