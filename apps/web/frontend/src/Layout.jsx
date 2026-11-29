@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, ChevronRight, FlaskConical, Home, Moon, Settings, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { Activity, ChevronRight, FlaskConical, Home, Moon, ScanSearch, Settings, ShieldCheck, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { useApi } from "./api.js";
@@ -11,7 +11,8 @@ const NAV = [
     section: "Moduly",
     items: [
       { to: "/moduly/certifikaty", label: "Certifikáty", icon: ShieldCheck, badge: "cert" },
-      { to: "/moduly/diagnostika-metrik", label: "Diagnostika metrik", icon: Activity, badge: "agent" },
+      { to: "/moduly/sber-metrik", label: "Sběr metrik", icon: ScanSearch },
+      { to: "/moduly/diagnostika-metrik", label: "Diagnostika (AI agent)", icon: Activity, badge: "agent" },
     ],
   },
   { section: "Testování", items: [{ to: "/scenare", label: "Testovací scénáře", icon: FlaskConical }] },
@@ -20,6 +21,7 @@ const NAV = [
 const CRUMBS = {
   "/": [],
   "/moduly/certifikaty": ["Moduly", "Certifikáty"],
+  "/moduly/sber-metrik": ["Moduly", "Kontrola sběru metrik"],
   "/moduly/diagnostika-metrik": ["Moduly", "Diagnostika metrik"],
   "/scenare": ["Testování", "Testovací scénáře"],
   "/nastaveni": ["Nastavení"],

@@ -125,3 +125,25 @@ def test_cost():
     from radar_web.measurement import cost
     assert cost("claude-sonnet-5-5", 1_000_000, 100_000) == 3.0
     assert cost("neznamy", 1, 1) is None
+
+
+def test_parse_services():
+    from radar_web.scrape import parse_services
+    text = "namespace,service\nscn-07/podinfo\nscn-10, podinfo\n# komentar\nscn-07 podinfo\nBAD!/x\n"
+    assert parse_services(text) == [
+        {"namespace": "scn-07", "service": "podinfo"},
+        {"namespace": "scn-10", "service": "podinfo"},
+    ]
+
+
+def test_scrape_check_run(client):
+    r = client.post("/api/runs/scrape-check", json={"services": "scn-00/podinfo\nscn-10/podinfo\nshop/api"}, auth=AUTH)
+    assert r.status_code == 202
+    run = wait_done(client, f"/api/runs/{r.json()['run_id']}")
+    by = {f"{s['namespace']}/{s['service']}": s for s in run["result"]["services"]}
+    assert by["scn-00/podinfo"]["status"] == "pass"
+    assert by["scn-10/podinfo"]["first_problem"] == "endpoints_ready"
+    assert by["scn-10/podinfo"]["checks"]["series_present"] == "skip"
+    assert by["shop/api"]["first_problem"] == "service_exists"
+    assert run["summary"] == {"pass": 1, "warn": 0, "fail": 2, "error": 0, "skip": 0}
+    assert client.post("/api/runs/scrape-check", json={"services": "jenjedno\n# x"}, auth=AUTH).status_code == 422

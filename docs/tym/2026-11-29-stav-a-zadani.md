@@ -54,6 +54,8 @@ Kde začít: `docs/specs/30-porovnavac-scrape.md`, `docs/specs/01-kontrakt-nalez
 **data z clusteru `scenarios/fixtures/`** (README tam popisuje, co je kde, a jednu chybu ve spec 30, SC8).
 
 1. `apps/scrape-check`: kontroly SC1–SC8, CLI a MCP nástroj `scrape_check(namespace, service)`. Dockerfile, README.
+   **Navíc HTTP `POST /api/v1/check {"namespace","service"}`** (doplněno do spec 30): volá ho web, stránka
+   „Sběr metrik“ už je hotová a čeká jen na tvoji službu. Výstup = JSON běhu podle spec 01 (`findings` s `check` id ze spec 30).
    Vzor struktury: `apps/cert-check` (Python 3.12, uv, uid 10001).
 2. Testy na S00–S10 podle tabulky ve spec 30 (první `fail` u každého scénáře). Bez clusteru: mock Kubernetes
    a Prometheus API, které vrací soubory z `scenarios/fixtures/Sxx/`.
@@ -94,7 +96,7 @@ Kde začít: `apps/cert-check`, `docs/specs/20-kontrola-certifikatu.md`, `scenar
 
 1. Push všeho, co je lokálně (oba repa).
 2. Kořenový `README.md` (proposal: zveřejnění jako open-source). Co to je, architektura, jak spustit, odkazy na specy.
-3. Web: stránka „Kontrola sběru metrik“ (vstup = seznam služeb, CSV nebo text), až bude scrape-check API.
+3. ~~Web: stránka „Kontrola sběru metrik“~~ hotovo 29. 11. (demo režim), v clusteru čeká na scrape-check.
 4. Aktualizovat `docs/handoff.md` (část „Stav“ je k 24. 11.).
 5. Prezentace: výsledky měření, demo podle stránky Testovací scénáře, slepá místa (C02, K4).
 6. Modul 3 (spec 60): Chaos Mesh v infra repu, `scenarios/K-chaos`, web stránka. Jen pokud je hotové 1–5.

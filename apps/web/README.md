@@ -21,6 +21,8 @@ půlka radar, půlka kormidlo Kubernetes.
 | `GET /api/runs?module=cert-check`, `GET /api/runs/{id}` | Historie a detail běhu (doplněné `targets[]` podle spec 01) |
 | `POST /api/investigations` `{"question": "..."}` | Pošle dotaz agentovi přes A2A (`message/send`) na pozadí, vrátí `id` |
 | `GET /api/investigations`, `GET /api/investigations/{id}` | Stav, odpověď, diagnóza JSON (poslední blok ```json) |
+| `POST /api/runs/scrape-check` `{"services": "ns/svc
+…"}` | Kontrola sběru metrik pro seznam služeb: pro každou volá scrape-check `POST /api/v1/check` (spec 30). Demo režim vrací výsledky podle tabulky ve spec 30. |
 | `GET /api/overview` | Data pro Přehled (poslední kontrola, poslední diagnóza, aktivita) |
 | `GET /api/status` | Dostupnost cert-check a agenta |
 | `GET/PUT /api/settings` | Model agenta (zatím jen evidence), interval kontroly, práh expirace |
@@ -36,6 +38,7 @@ UI se na běžící úlohy ptá každé 3 s.
 | `WEB_BASIC_AUTH_USERNAME`, `WEB_BASIC_AUTH_PASSWORD` | – | Přihlášení. Bez nich API vrací 503. V clusteru ze Secretu `web-basic-auth`. |
 | `CERT_CHECK_URL` | `http://cert-check.cluster-radar.svc:8080` | |
 | `CERT_CHECK_TIMEOUT_S` | `60` | |
+| `SCRAPE_CHECK_URL` | `http://scrape-check.cluster-radar.svc:8080` | |
 | `KAGENT_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator` | |
 | `AGENT_TIMEOUT_S` | `400` | |
 | `DB_PATH` | `./radar.db` | |
