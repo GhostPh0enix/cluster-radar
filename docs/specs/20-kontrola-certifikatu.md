@@ -21,7 +21,7 @@ Pořadí je pevné.
 | ID | Kontrola | pass | warn | fail |
 |---|---|---|---|---|
 | CC1 `secret_present` | Secret existuje, typ `kubernetes.io/tls`, `tls.crt` jde načíst | ano | – | ne |
-| CC2 `secret_validity` | Dny do `notAfter`. Host je v SAN. | ≥ 30 dní a host v SAN | 7–29 dní | < 7 dní, vypršel, nebo host není v SAN |
+| CC2 `secret_validity` | Dny do `notAfter`. Host je v SAN. | ≥ 30 dní a host v SAN | 7–29 dní | < 7 dní, vypršel, ještě neplatí (`notBefore` v budoucnu), nebo host není v SAN |
 | CC3 `dns_resolve` | Překlad hostu přes DNS z podu | ≥ 1 IP | – | nepřeloží se |
 | CC4 `tls_match` | TLS handshake na `IP:443`, SNI = host. SHA-256 otisk leaf certifikátu = otisk z `tls.crt`. | shoda | – | neshoda nebo handshake selže |
 | CC5 `http_reachable` | `GET https://<host>/`, timeout 5 s, bez ověření řetězce | status < 500 | – | chyba spojení, timeout, status ≥ 500 |

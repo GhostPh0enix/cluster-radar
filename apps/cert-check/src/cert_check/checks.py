@@ -90,8 +90,12 @@ def cc2_secret_validity(t: Target, cd: CertData, now: datetime | None = None) ->
     in_san = certs.host_in_san(t.host, cd.leaf)
     sans = certs.san_dns_names(cd.leaf)
     ev = [("k8s", f"secret {t.secret_ref} tls.crt notAfter, SAN",
-           f"notAfter={_iso(cd.not_after)}, days_left={days}, SAN={','.join(sans) or '-'}")]
+           f"notBefore={_iso(cd.leaf.not_valid_before_utc)}, notAfter={_iso(cd.not_after)}, "
+           f"days_left={days}, SAN={','.join(sans) or '-'}")]
     problems = []
+    nb = cd.leaf.not_valid_before_utc
+    if nb > now:
+        problems.append(f"certifikát ještě neplatí (platí od {_iso(nb)})")
     if days < 0:
         problems.append(f"certifikát vypršel {_iso(cd.not_after)}")
     elif days < 7:

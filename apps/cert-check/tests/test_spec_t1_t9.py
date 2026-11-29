@@ -175,3 +175,11 @@ def test_no_key_material_in_output(pki, tls_server):
     kube, cfg, _ = setup(pki, tls_server)
     out = json.dumps(run_one(kube, cfg).findings)
     assert "BEGIN" not in out and "PRIVATE" not in out
+
+
+def test_not_yet_valid_fails(pki, tls_server):
+    """Spec 20 CC2: notBefore in the future -> fail (clients reject such a certificate)."""
+    kube, cfg, _ = setup(pki, tls_server, start_days_ago=-5)
+    tr = run_one(kube, cfg)
+    assert statuses(tr)["secret_validity"] == "fail"
+    assert "ještě neplatí" in tr.findings[1]["message"]
