@@ -57,7 +57,7 @@ function TargetRows({ target, findings, open, onToggle }) {
       </tr>
       {open ? (
         <tr className="detail-row">
-          <td colSpan={8}>
+          <td colSpan={9}>
             {own.map((f) => (
               <div className="finding" key={f.check}>
                 <div><span className={`pill ${f.status}`}>{CHECKS.find((c) => c.id === f.check)?.short || f.check}</span></div>

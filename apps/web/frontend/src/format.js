@@ -6,6 +6,7 @@ export const CHECKS = [
   { id: "dns_resolve", short: "DNS", label: "DNS záznam" },
   { id: "tls_match", short: "TLS", label: "TLS certifikát sedí" },
   { id: "http_reachable", short: "HTTP", label: "HTTP odpovídá" },
+  { id: "alert_present", short: "Alert", label: "Existuje alert na vypršení (CC6)" },
 ];
 
 export const STATUS = {

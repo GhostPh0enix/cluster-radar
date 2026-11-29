@@ -16,7 +16,7 @@ HOSTS = [
     ("grafana.gphoenix.eu", "radar", "envoy-gateway-system"),
     ("shop.demo.test", "shop", "demo"),
 ]
-CHECKS = ["secret_present", "secret_validity", "dns_resolve", "tls_match", "http_reachable"]
+CHECKS = ["secret_present", "secret_validity", "dns_resolve", "tls_match", "http_reachable", "alert_present"]
 
 
 def _iso(dt: datetime) -> str:
@@ -30,6 +30,8 @@ def cert_check_run(broken: bool = True) -> dict[str, Any]:
         target = {"kind": "Gateway", "namespace": ns, "name": name, "host": host}
         for check in CHECKS:
             status, message = "pass", "Kontrola prošla."
+            if check == "alert_present":
+                message = "Alert na vypršení existuje (ClusterRadarCertExpiring) a host má data."
             if check == "secret_validity":
                 days = 61 if host != "shop.demo.test" else 12
                 status = "pass" if days > 21 else "warn"
