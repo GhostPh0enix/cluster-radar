@@ -72,3 +72,11 @@ default-deny, je potřeba povolit provoz z `cluster-radar/web-backend`.
 
 - Model v Nastavení je jen evidence (agenta spravuje ArgoCD z Gitu). Interval kontroly se zatím nepropisuje do cert-check.
 - Plánované kontroly dělá cert-check sám (`CERT_CHECK_INTERVAL_S`), web vidí jen běhy spuštěné přes web.
+
+## Měření agenta z webu
+
+Testovací scénáře → Měření agenta. Stejné jako `scenarios/measure.py` (spec 31), ale bez přístupu do clusteru:
+sada (dev / test / vše), 1–3 běhy, potvrzení s odhadem ceny, průběh, souhrn (správně, falešné nálezy, čas, cena)
+a CSV ve sloupcích `measurement.csv`. Model se zjistí z Agent CR (`kagent.dev` agents a modelconfigs, jen `get`).
+API: `GET /api/measurements/config`, `POST /api/measurements`, `GET /api/measurements[/{id}]`,
+`POST /api/measurements/{id}/cancel`, `GET /api/measurements/{id}/csv`. Běží vždy jen jedno měření (jinak 409).

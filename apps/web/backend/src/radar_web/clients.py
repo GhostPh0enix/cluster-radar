@@ -130,12 +130,69 @@ def ask_agent(settings: Settings, question: str) -> dict[str, Any]:
     steps = tool_steps(result)
     if diagnosis is not None and not diagnosis.get("steps"):
         diagnosis["steps"] = [{"n": i + 1, "tool": s["tool"], "observation": ""} for i, s in enumerate(steps)]
+    tokens_in, tokens_out = token_usage(result)
     return {
         "answer": text,
         "diagnosis": diagnosis,
         "tool_calls": len(steps),
         "duration_s": round(time.monotonic() - started, 1),
+        "input_tokens": tokens_in,
+        "output_tokens": tokens_out,
     }
+
+
+def token_usage(result: dict[str, Any]) -> tuple[int | None, int | None]:
+    """Součet tokenů přes všechna volání modelu v běhu (jako scenarios/measure.py).
+
+    Kagent 0.10: každá zpráva agenta v historii nese `adk_usage_metadata` jednoho volání modelu,
+    metadata úlohy jen poslední volání. Prompt caching se nerozlišuje.
+    """
+    keys = ("adk_usage_metadata", "kagent_usage_metadata")
+    prompt = candidates = 0
+    found = False
+    for message in result.get("history", []):
+        metadata = message.get("metadata") or {}
+        for key in keys:
+            usage = metadata.get(key)
+            if usage:
+                found = True
+                prompt += usage.get("promptTokenCount", 0) or 0
+                candidates += usage.get("candidatesTokenCount", 0) or 0
+                break
+    if found:
+        return prompt, candidates
+    metadata = result.get("metadata") or {}
+    for key in keys:
+        usage = metadata.get(key)
+        if usage:
+            return usage.get("promptTokenCount"), usage.get("candidatesTokenCount")
+    return None, None
+
+
+SA_DIR = "/var/run/secrets/kubernetes.io/serviceaccount"
+
+
+def detect_model(settings: Settings) -> str | None:
+    """Model agenta z Agent CR -> ModelConfig (Kubernetes API, token ServiceAccountu).
+
+    Vrátí None mimo cluster nebo bez práv (pak se použije model z Nastavení).
+    """
+    try:
+        with open(f"{SA_DIR}/token", encoding="utf-8") as fh:
+            token = fh.read().strip()
+    except OSError:
+        return None
+    base = "https://kubernetes.default.svc/apis/kagent.dev/v1alpha2/namespaces/" + settings.agent_namespace
+    try:
+        with httpx.Client(verify=f"{SA_DIR}/ca.crt", headers={"Authorization": f"Bearer {token}"}, timeout=5) as k8s:
+            agent = k8s.get(f"{base}/agents/{settings.agent_name}").raise_for_status().json()
+            mc_name = (agent.get("spec", {}).get("declarative") or {}).get("modelConfig")
+            if not mc_name:
+                return None
+            mc = k8s.get(f"{base}/modelconfigs/{mc_name}").raise_for_status().json()
+            return mc.get("spec", {}).get("model")
+    except (httpx.HTTPError, ValueError):
+        return None
 
 
 def probe(url: str, timeout: float = 2.0) -> bool:

@@ -17,6 +17,8 @@ class Settings:
     cert_check_timeout_s: float
     a2a_url: str
     agent_timeout_s: float
+    agent_namespace: str
+    agent_name: str
     db_path: Path
     static_dir: Path
     username: str | None
@@ -35,6 +37,8 @@ class Settings:
                 "http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator",
             ),
             agent_timeout_s=float(os.environ.get("AGENT_TIMEOUT_S", "400")),
+            agent_namespace=os.environ.get("AGENT_NAMESPACE", "kagent"),
+            agent_name=os.environ.get("AGENT_NAME", "scrape-investigator"),
             db_path=Path(os.environ.get("DB_PATH", "./radar.db")),
             static_dir=Path(os.environ.get("STATIC_DIR", str(default_static))),
             username=os.environ.get("WEB_BASIC_AUTH_USERNAME") or None,

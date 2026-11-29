@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import clients, demo
+from . import clients, demo, measurement
 from .config import Settings
 from .db import Database
 
@@ -90,6 +90,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def current_settings() -> dict[str, Any]:
         return {**DEFAULT_SETTINGS, **db.get_settings()}
 
+    def agent_model() -> str:
+        """Skutečný model z Agent CR (v clusteru), jinak model z Nastavení."""
+        detected = None if settings.demo else clients.detect_model(settings)
+        return detected or current_settings()["agent_model"]
+
     # ------------------------------------------------------------------ API
 
     @app.get("/healthz", include_in_schema=False)
@@ -121,7 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/investigations", dependencies=auth, status_code=202)
     def start_investigation(body: InvestigationIn) -> dict[str, str]:
         inv_id = str(uuid.uuid4())
-        db.create_investigation(inv_id, body.question.strip(), current_settings()["agent_model"])
+        db.create_investigation(inv_id, body.question.strip(), agent_model())
         pool.submit(job_investigation, inv_id, body.question.strip())
         return {"id": inv_id, "status": "running"}
 
@@ -135,6 +140,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not inv:
             raise HTTPException(404, "Vyšetřování neexistuje.")
         return inv
+
+    measurement.register(app, db, settings, pool, auth, lambda: current_settings()["agent_model"])
 
     @app.get("/api/overview", dependencies=auth)
     def overview() -> dict[str, Any]:
@@ -184,7 +191,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "running": sum(1 for i in invs if i["status"] == "running"),
             },
             "activity": activity[:12],
-            "model": current_settings()["agent_model"],
+            "model": agent_model(),
             "demo": settings.demo,
         }
 

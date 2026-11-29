@@ -94,7 +94,12 @@ components:
     enabled: false
     name: web-backend
     image: web              # apps/web/Dockerfile (backend + sestavený frontend)
-    kubeApi: false
+    # Kubernetes API jen kvůli zjištění modelu agenta pro měření (Agent CR -> ModelConfig).
+    kubeApi: true
+    clusterRules:
+      - apiGroups: ["kagent.dev"]
+        resources: ["agents", "modelconfigs"]
+        verbs: ["get"]
     env:
       CERT_CHECK_URL: http://cert-check.cluster-radar.svc:8080
       # Kagent v0.10 A2A endpoint agenta scrape-investigator (viz agent/README.md).
@@ -102,6 +107,8 @@ components:
       # cert-check README: běh může trvat desítky sekund.
       CERT_CHECK_TIMEOUT_S: "60"
       DB_PATH: /data/radar.db
+      AGENT_NAMESPACE: kagent
+      AGENT_NAME: scrape-investigator
     # Secret web-basic-auth vytváří Jakub ručně (spec 10), není v Gitu.
     secretEnv:
       - {name: WEB_BASIC_AUTH_USERNAME, secret: web-basic-auth, key: username}

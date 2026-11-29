@@ -118,3 +118,20 @@ def seed(db) -> None:
         db.finish_investigation(
             inv_id, answer="Ukázková odpověď.", diagnosis=diag, tool_calls=len(diag["steps"]), duration_s=18.4
         )
+
+
+def measure_answer(expected: str) -> dict[str, Any]:
+    """Demo odpověď pro měření: většinou správná příčina, občas chyba (aby bylo co ukázat)."""
+    time.sleep(0.4)
+    correct = random.random() < 0.85
+    rc = expected if correct else random.choice([d["root_cause"] for d in DIAGNOSES if d["root_cause"] != expected])
+    tokens_in, tokens_out = random.randint(18000, 60000), random.randint(1800, 4500)
+    return {
+        "answer": f"Ukázková odpověď (RADAR_DEMO=1): {rc}",
+        "diagnosis": {"root_cause": rc, "confidence": "high" if correct else random.choice(["medium", "high"]),
+                      "summary": "Ukázková diagnóza.", "steps": []},
+        "tool_calls": random.randint(5, 13),
+        "duration_s": round(random.uniform(12, 36), 1),
+        "input_tokens": tokens_in,
+        "output_tokens": tokens_out,
+    }

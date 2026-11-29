@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Activity, CheckCircle2, Eye, EyeOff, FlaskConical, Info, Lightbulb, Play, ShieldCheck } from "lucide-react";
+import { Activity, CheckCircle2, Eye, EyeOff, FlaskConical, Gauge, Info, Lightbulb, Play, ShieldCheck } from "lucide-react";
 
 import { CHECKS, STATUS, rootCauseLabel } from "../format.js";
 import { CERT_SCENARIOS, METRIC_SCENARIOS } from "../scenarios.js";
+import MeasurePanel from "./MeasurePanel.jsx";
 
 function MetricCard({ s, reveal, onAsk }) {
   return (
@@ -106,13 +107,16 @@ export default function Scenarios() {
           <button className={tab === "certs" ? "on" : ""} onClick={() => setTab("certs")}>
             <ShieldCheck size={14} style={{ verticalAlign: -2 }} /> Certifikáty ({CERT_SCENARIOS.length})
           </button>
+          <button className={tab === "measure" ? "on" : ""} onClick={() => setTab("measure")}>
+            <Gauge size={14} style={{ verticalAlign: -2 }} /> Měření agenta
+          </button>
         </div>
         {tab === "certs" ? (
           <button className="btn btn-primary" onClick={() => navigate("/moduly/certifikaty")}><Play /> Spustit kontrolu certifikátů</button>
         ) : null}
       </div>
 
-      {tab === "metrics" ? (
+      {tab === "measure" ? <MeasurePanel /> : tab === "metrics" ? (
         <>
           <div className="banner info">
             <Info />

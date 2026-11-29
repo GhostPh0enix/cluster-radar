@@ -34,13 +34,49 @@ CREATE TABLE IF NOT EXISTS investigations (
     duration_s REAL,
     error TEXT
 );
+CREATE TABLE IF NOT EXISTS measurements (
+    id TEXT PRIMARY KEY,
+    scenario_set TEXT NOT NULL,      -- dev | test | all | custom
+    scenarios TEXT NOT NULL,         -- JSON seznam ID
+    runs INTEGER NOT NULL,
+    model TEXT,
+    status TEXT NOT NULL,            -- running | cancelling | done | cancelled | error
+    created_at TEXT NOT NULL,
+    finished_at TEXT,
+    total INTEGER NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    error TEXT
+);
+CREATE TABLE IF NOT EXISTS measurement_rows (
+    measurement_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    scenario TEXT NOT NULL,
+    run INTEGER NOT NULL,
+    expected TEXT NOT NULL,
+    root_cause TEXT,
+    correct INTEGER,
+    confidence TEXT,
+    duration_s REAL,
+    tool_calls INTEGER,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    cost_usd REAL,
+    investigation_id TEXT,
+    error TEXT,
+    PRIMARY KEY (measurement_id, seq)
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 """
 
-JSON_COLUMNS = {"summary", "result", "diagnosis"}
+JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios"}
+
+# Sloupce přidané po první verzi (DB na PVC už existuje): doplní se přes ALTER TABLE.
+MIGRATIONS = {
+    "investigations": {"input_tokens": "INTEGER", "output_tokens": "INTEGER", "measurement_id": "TEXT"},
+}
 
 
 def now_iso() -> str:
@@ -58,6 +94,11 @@ class Database:
         self._lock = threading.Lock()
         with self._lock:
             self._conn.executescript(SCHEMA)
+            for table, columns in MIGRATIONS.items():
+                existing = {r[1] for r in self._conn.execute(f"PRAGMA table_info({table})")}
+                for name, kind in columns.items():
+                    if name not in existing:
+                        self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
             self._conn.commit()
 
     # ------------------------------------------------------------------ pomocné
@@ -122,10 +163,13 @@ class Database:
 
     # ------------------------------------------------------------------ vyšetřování
 
-    def create_investigation(self, inv_id: str, question: str, model: str | None) -> None:
+    def create_investigation(
+        self, inv_id: str, question: str, model: str | None, measurement_id: str | None = None
+    ) -> None:
         self._exec(
-            "INSERT INTO investigations (id, question, status, created_at, model) VALUES (?, ?, 'running', ?, ?)",
-            (inv_id, question, now_iso(), model),
+            "INSERT INTO investigations (id, question, status, created_at, model, measurement_id) "
+            "VALUES (?, ?, 'running', ?, ?, ?)",
+            (inv_id, question, now_iso(), model, measurement_id),
         )
 
     def finish_investigation(
@@ -136,11 +180,13 @@ class Database:
         diagnosis: dict | None = None,
         tool_calls: int | None = None,
         duration_s: float | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
         error: str | None = None,
     ) -> None:
         self._exec(
             "UPDATE investigations SET status = ?, finished_at = ?, answer = ?, diagnosis = ?, "
-            "tool_calls = ?, duration_s = ?, error = ? WHERE id = ?",
+            "tool_calls = ?, duration_s = ?, input_tokens = ?, output_tokens = ?, error = ? WHERE id = ?",
             (
                 "error" if error else "done",
                 now_iso(),
@@ -148,17 +194,61 @@ class Database:
                 json.dumps(diagnosis, ensure_ascii=False) if diagnosis is not None else None,
                 tool_calls,
                 duration_s,
+                input_tokens,
+                output_tokens,
                 error,
                 inv_id,
             ),
         )
 
-    def list_investigations(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_investigations(self, limit: int = 50, include_measurements: bool = False) -> list[dict[str, Any]]:
+        where = "" if include_measurements else "WHERE measurement_id IS NULL "
         return self._all(
             "SELECT id, question, status, created_at, finished_at, model, diagnosis, tool_calls, duration_s, error "
-            "FROM investigations ORDER BY created_at DESC LIMIT ?",
+            f"FROM investigations {where}ORDER BY created_at DESC LIMIT ?",
             (limit,),
         )
+
+    # ------------------------------------------------------------------ měření agenta
+
+    def create_measurement(
+        self, m_id: str, scenario_set: str, scenarios: list[str], runs: int, model: str | None
+    ) -> None:
+        self._exec(
+            "INSERT INTO measurements (id, scenario_set, scenarios, runs, model, status, created_at, total) "
+            "VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
+            (m_id, scenario_set, json.dumps(scenarios), runs, model, now_iso(), len(scenarios) * runs),
+        )
+
+    def add_measurement_row(self, m_id: str, seq: int, row: dict[str, Any]) -> None:
+        cols = ["measurement_id", "seq", *row.keys()]
+        marks = ", ".join("?" for _ in cols)
+        with self._lock:
+            self._conn.execute(
+                f"INSERT INTO measurement_rows ({', '.join(cols)}) VALUES ({marks})", (m_id, seq, *row.values())
+            )
+            self._conn.execute("UPDATE measurements SET done = done + 1 WHERE id = ?", (m_id,))
+            self._conn.commit()
+
+    def set_measurement_status(self, m_id: str, status: str, error: str | None = None) -> None:
+        finished = now_iso() if status in ("done", "cancelled", "error") else None
+        self._exec(
+            "UPDATE measurements SET status = ?, error = COALESCE(?, error), "
+            "finished_at = COALESCE(?, finished_at) WHERE id = ?",
+            (status, error, finished, m_id),
+        )
+
+    def get_measurement(self, m_id: str) -> dict[str, Any] | None:
+        m = self._one("SELECT * FROM measurements WHERE id = ?", (m_id,))
+        if m:
+            m["rows"] = self._all("SELECT * FROM measurement_rows WHERE measurement_id = ? ORDER BY seq", (m_id,))
+        return m
+
+    def list_measurements(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self._all("SELECT * FROM measurements ORDER BY created_at DESC LIMIT ?", (limit,))
+
+    def running_measurement(self) -> dict[str, Any] | None:
+        return self._one("SELECT * FROM measurements WHERE status IN ('running', 'cancelling') LIMIT 1")
 
     def get_investigation(self, inv_id: str) -> dict[str, Any] | None:
         return self._one("SELECT * FROM investigations WHERE id = ?", (inv_id,))

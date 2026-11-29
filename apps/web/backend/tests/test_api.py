@@ -97,3 +97,31 @@ def test_parse_diagnosis_last_block():
     text = 'a ```json\n{"root_cause": "x"}\n``` b ```json\n{"root_cause": "y"}\n```'
     assert parse_diagnosis(text)["root_cause"] == "y"
     assert parse_diagnosis("bez bloku") is None
+
+
+def test_measurement_flow(client):
+    cfg = client.get("/api/measurements/config", auth=AUTH).json()
+    assert cfg["sets"]["dev"] == ["S00", "S01", "S02", "S05", "S07", "S09", "S10"]
+    started = client.post("/api/measurements", json={"scenario_set": "test", "runs": 1}, auth=AUTH)
+    assert started.status_code == 202
+    m_id = started.json()["id"]
+    assert client.post("/api/measurements", json={"scenario_set": "dev"}, auth=AUTH).status_code in (202, 409)
+    for _ in range(100):
+        m = client.get(f"/api/measurements/{m_id}", auth=AUTH).json()
+        if m["status"] not in ("running", "cancelling"):
+            break
+        time.sleep(0.1)
+    assert m["status"] == "done"
+    assert m["done"] == 4 and len(m["rows"]) == 4
+    assert m["summary"]["evaluated"] == 4
+    csv_text = client.get(f"/api/measurements/{m_id}/csv", auth=AUTH).text
+    assert csv_text.splitlines()[0].startswith("scenario,run,model,expected,root_cause,correct")
+    assert len(csv_text.splitlines()) == 5
+    # běhy měření se nepletou do historie dotazů ani přehledu
+    assert all("scn-03" not in i["question"] for i in client.get("/api/investigations", auth=AUTH).json())
+
+
+def test_cost():
+    from radar_web.measurement import cost
+    assert cost("claude-sonnet-5-5", 1_000_000, 100_000) == 3.0
+    assert cost("neznamy", 1, 1) is None
