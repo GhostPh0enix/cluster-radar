@@ -14,7 +14,7 @@ Zadání a motivace: [`proposal.md`](proposal.md).
 | Modul | Co dělá | AI | Kód | Spec |
 |---|---|---|---|---|
 | **1 Kontrola certifikátů** | Pro každý TLS host z Ingress a Gateway API ověří Secret, platnost, DNS, že služba certifikát opravdu vrací, a HTTP. Metriky a alert na vypršení. | ne | [`apps/cert-check`](apps/cert-check) | [20](docs/specs/20-kontrola-certifikatu.md) |
-| **2 Kontrola sběru metrik** | Porovnávač projde cestu sběru (Service → monitor → Prometheus → target → série). AI agent na otázku „proč nechodí metriky ze služby X“ najde příčinu. | ano | [`apps/scrape-check`](docs/specs/30-porovnavac-scrape.md) (rozpracované), [`agent/`](agent), [`apps/hubble-mcp`](apps/hubble-mcp) | [30](docs/specs/30-porovnavac-scrape.md), [40](docs/specs/40-agent.md), [41](docs/specs/41-hubble-mcp.md) |
+| **2 Kontrola sběru metrik** | Porovnávač projde cestu sběru (Service → monitor → Prometheus → target → série). AI agent na otázku „proč nechodí metriky ze služby X“ najde příčinu. | ano | [`apps/scrape-check`](apps/scrape-check), [`agent/`](agent), [`apps/hubble-mcp`](apps/hubble-mcp) | [30](docs/specs/30-porovnavac-scrape.md), [40](docs/specs/40-agent.md), [41](docs/specs/41-hubble-mcp.md) |
 | **3 Řízená porucha** | Vyvolá výpadek (Chaos Mesh) a ověří, že přišel očekávaný alert a služba se obnovila. Chybějící alert = slepé místo. | ne | [`apps/chaos-check`](apps/chaos-check), [`scenarios/K-chaos`](scenarios/K-chaos) | [60](docs/specs/60-rizena-porucha.md) |
 | **Web** | Přehled, výsledky kontrol, dotaz na agenta, testovací scénáře, měření agenta | – | [`apps/web`](apps/web) | [50](docs/specs/50-web-ui-a-backend.md) |
 
@@ -48,12 +48,15 @@ flowchart LR
 
 ## Výsledky
 
-Měření agenta na scénářích se známou příčinou ([spec 31](docs/specs/31-scenare-poruch.md), [`docs/results`](docs/results)):
+Měření agenta na scénářích se známou příčinou ([spec 31](docs/specs/31-scenare-poruch.md), [`docs/results`](docs/results)).
+Kritérium úspěchu z proposalu (agent najde správnou příčinu ve více scénářích než postup bez agenta) je splněné:
+agent 4/4 scénářů sady test (12/12 běhů), bez agenta 3/4. Bez agenta selže S08: Kyverno politika vypadá jako timeout.
 
 | Měření | Model | Správně | Falešné nálezy | Průměrný čas | Průměrná cena |
 |---|---|---|---|---|---|
 | Sada `test` (S03, S04, S06, S08), 3 běhy | Claude Sonnet 5.5 | **12 / 12** | 0 | 21 s | 0,095 USD |
 | Všechny scénáře S00–S10, 1 běh (kontrolní) | Claude Haiku 5.5 | 11 / 11 | 0 | – | – |
+| Sada `test`, **bez agenta** (porovnávač + pravidla „první fail → příčina“) | – | 3 / 4 | 0 | < 1 s | 0 |
 
 Cert-check na scénářích C00–C07 (brzy vyprší, vypršel, špatný SAN, jiný certifikát než v Secretu, chybějící Secret,
 HTTP 503, host bez DNS) dává očekávané výsledky ([`scenarios/README.md`](scenarios/README.md)).
