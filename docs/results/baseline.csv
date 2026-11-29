@@ -1,0 +1,5 @@
+scenario,run,model,expected,root_cause,correct,confidence,duration_s,tool_calls,input_tokens,output_tokens,cost_usd
+S03,1,baseline-rules,monitor_port_mismatch,monitor_port_mismatch,true,high,0.001,,,,
+S04,1,baseline-rules,monitor_not_selected_by_prometheus,monitor_not_selected_by_prometheus,true,high,0.001,,,,
+S06,1,baseline-rules,app_not_exposing_metrics,app_not_exposing_metrics,true,high,0.001,,,,
+S08,1,baseline-rules,kyverno_policy,scrape_timeout,false,low,0.001,,,,
