@@ -1,0 +1,47 @@
+{
+ "apiVersion": "v1",
+ "items": [
+  {
+   "addressType": "IPv4",
+   "apiVersion": "discovery.k8s.io/v1",
+   "endpoints": [
+    {
+     "addresses": [
+      "10.244.6.104"
+     ],
+     "conditions": {
+      "ready": true,
+      "serving": true,
+      "terminating": false
+     },
+     "nodeName": "kube-worker-4",
+     "targetRef": {
+      "kind": "Pod",
+      "name": "podinfo-69c54ff9b5-b9q7x",
+      "namespace": "scn-00",
+      "uid": "b12e175d-a116-4954-932b-943eb11aee56"
+     }
+    }
+   ],
+   "kind": "EndpointSlice",
+   "metadata": {
+    "generateName": "podinfo-",
+    "labels": {
+     "app": "podinfo",
+     "endpointslice.kubernetes.io/managed-by": "endpointslice-controller.k8s.io",
+     "kubernetes.io/service-name": "podinfo"
+    },
+    "name": "podinfo-44ngz",
+    "namespace": "scn-00"
+   },
+   "ports": [
+    {
+     "name": "http",
+     "port": 9898,
+     "protocol": "TCP"
+    }
+   ]
+  }
+ ],
+ "kind": "List"
+}

@@ -1,0 +1,79 @@
+{
+ "apiVersion": "v1",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "generateName": "podinfo-69c54ff9b5-",
+    "labels": {
+     "app": "podinfo",
+     "pod-template-hash": "69c54ff9b5"
+    },
+    "name": "podinfo-69c54ff9b5-sspd9",
+    "namespace": "scn-01"
+   },
+   "spec": {
+    "containers": [
+     {
+      "name": "podinfo",
+      "image": "ghcr.io/stefanprodan/podinfo:6.17.0",
+      "args": [
+       "--port=9898",
+       "--level=info"
+      ],
+      "ports": [
+       {
+        "containerPort": 9898,
+        "name": "http",
+        "protocol": "TCP"
+       }
+      ]
+     }
+    ]
+   },
+   "status": {
+    "phase": "Running",
+    "podIP": "10.244.3.64",
+    "conditions": [
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-22T23:01:12Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodReadyToStartContainers"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-22T23:01:07Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Initialized"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-22T23:01:13Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Ready"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-22T23:01:13Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "ContainersReady"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-22T23:01:07Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodScheduled"
+     }
+    ]
+   }
+  }
+ ],
+ "kind": "List"
+}

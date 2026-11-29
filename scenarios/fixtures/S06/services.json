@@ -1,0 +1,53 @@
+{
+ "apiVersion": "v1",
+ "items": [
+  {
+   "apiVersion": "v1",
+   "kind": "Service",
+   "metadata": {
+    "annotations": {
+     "argocd.argoproj.io/tracking-id": "cluster-radar-scenarios:/Service:scn-06/podinfo"
+    },
+    "labels": {
+     "app": "podinfo"
+    },
+    "name": "podinfo",
+    "namespace": "scn-06"
+   },
+   "spec": {
+    "clusterIP": "10.104.207.151",
+    "clusterIPs": [
+     "10.104.207.151"
+    ],
+    "internalTrafficPolicy": "Cluster",
+    "ipFamilies": [
+     "IPv4"
+    ],
+    "ipFamilyPolicy": "SingleStack",
+    "ports": [
+     {
+      "name": "http",
+      "port": 9898,
+      "protocol": "TCP",
+      "targetPort": "http"
+     },
+     {
+      "name": "metrics",
+      "port": 9797,
+      "protocol": "TCP",
+      "targetPort": 9797
+     }
+    ],
+    "selector": {
+     "app": "podinfo"
+    },
+    "sessionAffinity": "None",
+    "type": "ClusterIP"
+   },
+   "status": {
+    "loadBalancer": {}
+   }
+  }
+ ],
+ "kind": "List"
+}

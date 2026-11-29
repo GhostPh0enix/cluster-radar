@@ -1,0 +1,9 @@
+{
+ "metadata": {
+  "name": "scn-09",
+  "labels": {
+   "cluster-radar/scenario": "true",
+   "kubernetes.io/metadata.name": "scn-09"
+  }
+ }
+}
