@@ -56,7 +56,7 @@ Limit klíče je 100 USD. Ladění s Haiku. Sonnet jen na měření (spec 31) a 
 
 ## Hotovo, když
 
-- [ ] Agent běží lokálně na kind (`up.sh --with-kagent`), postup v `agent/README.md`
-- [ ] V `agent.yaml` není žádný zakázaný nástroj
-- [ ] Každá odpověď obsahuje platný JSON diagnózy
+- [x] ~~Agent běží lokálně na kind~~ nahrazeno: agent běží v cloud clusteru přes ArgoCD (spec 11 se nedělal, viz spec 11)
+- [x] V `agent.yaml` není žádný zakázaný nástroj
+- [x] Každá odpověď obsahuje platný JSON diagnózy
 - [ ] Sada `dev` se Sonnetem: správná `root_cause` v min. 6 ze 7 scénářů

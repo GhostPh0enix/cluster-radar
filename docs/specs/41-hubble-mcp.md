@@ -55,7 +55,7 @@ Relay nedostupný nebo CLI selže → nástroj vrátí `{"error": "<text>"}`. Ne
 
 ## Úkoly
 
-- [ ] Nástroje `hubble_flows`, `hubble_drops`
-- [ ] Agregace výstupu
-- [ ] Testy (tabulka výše)
-- [ ] Dockerfile, README
+- [x] Nástroje `hubble_flows`, `hubble_drops`
+- [x] Agregace výstupu
+- [x] Testy (tabulka výše)
+- [x] Dockerfile, README
