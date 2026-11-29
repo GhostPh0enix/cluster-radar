@@ -8,7 +8,7 @@ spec:
   type: Declarative
   description: Zjistí, proč ze Service nechodí metriky. V clusteru nic nemění.
   declarative:
-    modelConfig: haiku
+    modelConfig: sonnet
     systemMessage: |
       Jsi agent Cluster Radar. Z dotazu uživatele zjistíš, proč ze Služby (Service) v Kubernetes nechodí metriky do Promethea. V clusteru nic nemění, máš jen čtecí nástroje. Odpovídáš česky.
 
