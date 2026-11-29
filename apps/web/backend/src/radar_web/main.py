@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import clients, demo, measurement, scrape
+from . import chaos, clients, demo, measurement, scrape
 from .config import Settings
 from .db import Database
 
@@ -143,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     measurement.register(app, db, settings, pool, auth, lambda: current_settings()["agent_model"])
     scrape.register(app, db, settings, pool, auth)
+    chaos.register(app, db, settings, pool, auth)
 
     @app.get("/api/overview", dependencies=auth)
     def overview() -> dict[str, Any]:
@@ -199,12 +200,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/status", dependencies=auth)
     def system_status() -> dict[str, Any]:
         if settings.demo:
-            return {"cert_check": True, "agent": True, "scrape_check": True, "demo": True}
+            return {"cert_check": True, "agent": True, "scrape_check": True, "chaos_check": True, "demo": True}
         agent_card = settings.a2a_url.rstrip("/") + "/.well-known/agent.json"
         return {
             "cert_check": clients.probe(settings.cert_check_url.rstrip("/") + "/healthz"),
             "agent": clients.probe(agent_card),
             "scrape_check": clients.probe(settings.scrape_check_url.rstrip("/") + "/healthz"),
+            "chaos_check": clients.probe(settings.chaos_check_url.rstrip("/") + "/healthz"),
             "demo": False,
         }
 

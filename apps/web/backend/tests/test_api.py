@@ -147,3 +147,21 @@ def test_scrape_check_run(client):
     assert by["shop/api"]["first_problem"] == "service_exists"
     assert run["summary"] == {"pass": 1, "warn": 0, "fail": 2, "error": 0, "skip": 0}
     assert client.post("/api/runs/scrape-check", json={"services": "jenjedno\n# x"}, auth=AUTH).status_code == 422
+
+
+def test_chaos_demo_run(client):
+    assert [s["id"] for s in client.get("/api/chaos/scenarios", auth=AUTH).json()] == ["K1", "K2", "K3", "K4"]
+    r = client.post("/api/chaos/runs", json={"scenario": "K4"}, auth=AUTH)
+    assert r.status_code == 202
+    assert client.post("/api/chaos/runs", json={"scenario": "K1"}, auth=AUTH).status_code == 409
+    live = client.get(f"/api/chaos/runs/{r.json()['id']}", auth=AUTH).json()
+    assert live["status"] == "running" and "live" in live
+    for _ in range(60):
+        run = client.get(f"/api/chaos/runs/{r.json()['id']}", auth=AUTH).json()
+        if run["status"] != "running":
+            break
+        time.sleep(0.2)
+    assert run["status"] == "done"
+    assert run["result"]["result"] == "fail" and run["result"]["matches_expectation"] is True
+    listed = client.get("/api/chaos/runs", auth=AUTH).json()
+    assert listed[0]["scenario"] == "K4"

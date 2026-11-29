@@ -17,6 +17,7 @@ class Settings:
     cert_check_timeout_s: float
     a2a_url: str
     scrape_check_url: str
+    chaos_check_url: str
     scrape_check_timeout_s: float
     agent_timeout_s: float
     agent_namespace: str
@@ -40,6 +41,7 @@ class Settings:
             ),
             agent_timeout_s=float(os.environ.get("AGENT_TIMEOUT_S", "400")),
             scrape_check_url=os.environ.get("SCRAPE_CHECK_URL", "http://scrape-check.cluster-radar.svc:8080"),
+            chaos_check_url=os.environ.get("CHAOS_CHECK_URL", "http://chaos-check.cluster-radar.svc:8080"),
             scrape_check_timeout_s=float(os.environ.get("SCRAPE_CHECK_TIMEOUT_S", "30")),
             agent_namespace=os.environ.get("AGENT_NAMESPACE", "kagent"),
             agent_name=os.environ.get("AGENT_NAME", "scrape-investigator"),

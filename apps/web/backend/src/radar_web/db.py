@@ -76,6 +76,7 @@ JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios"}
 # Sloupce přidané po první verzi (DB na PVC už existuje): doplní se přes ALTER TABLE.
 MIGRATIONS = {
     "investigations": {"input_tokens": "INTEGER", "output_tokens": "INTEGER", "measurement_id": "TEXT"},
+    "runs": {"external_id": "TEXT"},
 }
 
 
@@ -130,10 +131,10 @@ class Database:
 
     # ------------------------------------------------------------------ běhy
 
-    def create_run(self, run_id: str, module: str, trigger: str = "manual") -> None:
+    def create_run(self, run_id: str, module: str, trigger: str = "manual", external_id: str | None = None) -> None:
         self._exec(
-            "INSERT INTO runs (id, module, status, trigger, started_at) VALUES (?, ?, 'running', ?, ?)",
-            (run_id, module, trigger, now_iso()),
+            "INSERT INTO runs (id, module, status, trigger, started_at, external_id) VALUES (?, ?, 'running', ?, ?, ?)",
+            (run_id, module, trigger, now_iso(), external_id),
         )
 
     def finish_run(self, run_id: str, result: dict | None, error: str | None = None) -> None:
