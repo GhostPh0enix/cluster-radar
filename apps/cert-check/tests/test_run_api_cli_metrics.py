@@ -34,8 +34,10 @@ def test_run_contract(cluster):
     uuid.UUID(run["run_id"], version=4)
     assert run["module"] == "cert-check"
     assert run["started_at"].endswith("Z") and run["finished_at"] >= run["started_at"]
-    assert len(run["findings"]) == 10
-    assert run["summary"] == {"pass": 8, "warn": 1, "fail": 1, "error": 0, "skip": 0}  # b: CC2 warn, CC4 fail
+    assert len(run["findings"]) == 12
+    assert [t["status"] for t in run["targets"]] == ["pass", "fail"]
+    assert run["targets"][1]["checks"]["tls_match"] == "fail" and run["targets"][1]["message"].startswith("3/5")
+    assert run["summary"] == {"pass": 8, "warn": 1, "fail": 1, "error": 0, "skip": 2}  # b: CC2 warn, CC4 fail; CC6 skip (bez Prometheu)
     for f in run["findings"]:
         assert set(f) == {"module", "check", "status", "confidence", "target", "message", "evidence"}
         assert set(f["target"]) == {"kind", "namespace", "name", "host"}
@@ -43,7 +45,7 @@ def test_run_contract(cluster):
         for e in f["evidence"]:
             assert e["source"] in ("k8s", "prometheus", "hubble", "tls", "http", "dns", "kyverno")
             assert len(e["result"]) <= 2000
-    assert [f["target"]["host"] for f in run["findings"]] == [H1] * 5 + [H2] * 5
+    assert [f["target"]["host"] for f in run["findings"]] == [H1] * 6 + [H2] * 6
 
 
 def test_empty_cluster():
@@ -124,7 +126,7 @@ def test_api_healthz_run_metrics(api):
 
     code, ctype, body = call(base + "/api/v1/run", "POST", b'{"namespace": null}')
     assert code == 200 and ctype.startswith("application/json")
-    assert len(json.loads(body)["findings"]) == 10
+    assert len(json.loads(body)["findings"]) == 12
 
     code, ctype, txt = call(base + "/metrics")
     assert ctype.startswith("text/plain") and f'host="{H1}"' in txt

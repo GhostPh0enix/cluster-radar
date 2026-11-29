@@ -16,7 +16,9 @@ Listener bez `hostname`: použij `spec.hostnames` z HTTPRoute navázaných na li
 
 ## Kontroly
 
-Pořadí je pevné.
+Pořadí je pevné. CC6 nezávisí na CC1–CC5. Bez `PROMETHEUS_URL` je `skip` a do „x/5 prošlo“ se nepočítá. Prometheus nedostupný = `error`.
+
+Proposal: kontrola má ověřit i to, „že existuje alert na vypršení“. To dělá CC6.
 
 | ID | Kontrola | pass | warn | fail |
 |---|---|---|---|---|
@@ -25,9 +27,10 @@ Pořadí je pevné.
 | CC3 `dns_resolve` | Překlad hostu přes DNS z podu | ≥ 1 IP | – | nepřeloží se |
 | CC4 `tls_match` | TLS handshake na `IP:443`, SNI = host. SHA-256 otisk leaf certifikátu = otisk z `tls.crt`. | shoda | – | neshoda nebo handshake selže |
 | CC5 `http_reachable` | `GET https://<host>/`, timeout 5 s, bez ověření řetězce | status < 500 | – | chyba spojení, timeout, status ≥ 500 |
+| CC6 `alert_present` | Prometheus `/api/v1/rules`: alertovací pravidlo nad metrikou expirace (`clusterradar_cert_not_after_timestamp_seconds`, `x509_cert_not_after`, `certmanager_certificate_expiration_timestamp_seconds`, `probe_ssl_earliest_cert_expiry`). U našeho pravidla navíc série pro host. | pravidlo existuje a host má data (cizí pravidlo: pass, jistota medium) | naše pravidlo existuje, host zatím nemá data | žádné pravidlo na vypršení |
 
 **Závislosti:** CC1 fail → CC2 a CC4 `skip`. CC3 fail → CC4 a CC5 `skip`.
-**Výsledek cíle** = nejhorší status. `message`: „3/5 prošlo. Pozor: tls_match, http_reachable.“ Ve výstupu běhu v poli `targets[]` (spec 01, návrh).
+**Výsledek cíle** = nejhorší status. `message`: „3/5 prošlo. Pozor: tls_match, http_reachable.“ Ve výstupu běhu v poli `targets[]` (spec 01) i se stavem každé kontroly (`checks`).
 **Evidence** u CC4: otisk ze serveru, otisk ze Secretu, `notAfter` certifikátu ze serveru.
 
 ## Síťová cesta
@@ -80,10 +83,11 @@ TLS ukončené mimo cluster (externí load balancer). Ověření řetězce k CA.
 
 ## Úkoly
 
-- [ ] Načtení cílů (Ingress, Gateway, HTTPRoute)
-- [ ] Kontroly CC1–CC5
-- [ ] CLI, HTTP API, `/metrics`
-- [ ] PrometheusRule
-- [ ] Testy T1–T9 spustitelné jedním příkazem
-- [ ] Dockerfile, README
-- [ ] Pole `targets[]` ve výstupu běhu (po schválení návrhu ve spec 01)
+- [x] Načtení cílů (Ingress, Gateway, HTTPRoute)
+- [x] Kontroly CC1–CC5
+- [x] CLI, HTTP API, `/metrics`
+- [x] PrometheusRule
+- [x] Testy T1–T9 spustitelné jedním příkazem
+- [x] Dockerfile, README
+- [x] Pole `targets[]` ve výstupu běhu
+- [x] CC6 `alert_present`

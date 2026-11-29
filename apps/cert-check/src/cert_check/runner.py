@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from . import checks
+from . import alerts, checks
 from .checks import CHECKS
 from .config import Config
 from .discovery import Target, discover
@@ -27,14 +27,18 @@ class TargetResult:
 
     @property
     def overall(self) -> str:
-        return max((f["status"] for f in self.findings), key=SEVERITY.__getitem__)
+        # skip není problém: CC1–CC5 ho mají jen za selhanou kontrolou (ta určí výsledek), CC6 bez Prometheu.
+        checked = [f["status"] for f in self.findings if f["status"] != "skip"] or ["skip"]
+        return max(checked, key=SEVERITY.__getitem__)
 
     @property
     def message(self) -> str:
         """Spec 20: „3/5 prošlo. Pozor: tls_match, http_reachable.“"""
-        ok = sum(f["status"] == "pass" for f in self.findings)
-        bad = [f["check"] for f in self.findings if f["status"] in ("warn", "fail", "error")]
-        msg = f"{ok}/{len(self.findings)} prošlo."
+        # CC6 bez Prometheu (skip) se nepočítá: kontrola neproběhla, cíl kvůli ní nemá být „5/6“.
+        counted = [f for f in self.findings if not (f["check"] == "alert_present" and f["status"] == "skip")]
+        ok = sum(f["status"] == "pass" for f in counted)
+        bad = [f["check"] for f in counted if f["status"] in ("warn", "fail", "error")]
+        msg = f"{ok}/{len(counted)} prošlo."
         return msg + (f" Pozor: {', '.join(bad)}." if bad else "")
 
 
@@ -45,7 +49,8 @@ class RunResult:
     namespace: str | None = None
 
 
-def check_target(t: Target, kube, cfg: Config, now: datetime | None = None) -> TargetResult:
+def check_target(t: Target, kube, cfg: Config, now: datetime | None = None,
+                 alert_info: alerts.AlertInfo | None = None) -> TargetResult:
     res: dict[str, dict] = {}
 
     def safe(check, fn, *args):
@@ -82,6 +87,9 @@ def check_target(t: Target, kube, cfg: Config, now: datetime | None = None) -> T
         res["http_reachable"] = checks.skipped(t, "http_reachable", "dns_resolve")
     else:
         res["http_reachable"] = first(safe("http_reachable", checks.cc5_http_reachable, t, ips[0], cfg))
+    # CC6 (nezávisí na ostatních)
+    res["alert_present"] = safe("alert_present", checks.cc6_alert_present, t,
+                                alert_info or alerts.AlertInfo(configured=False))
 
     tr = TargetResult(t, [res[c] for c in CHECKS], cd.not_after if cd else None)
     log.info(tr.message, extra={"fields": {"host": t.host, "secret": t.secret_ref, "overall": tr.overall}})
@@ -93,7 +101,7 @@ def _iso(dt: datetime) -> str:
 
 
 def build_run(run_id: str, started: datetime, finished: datetime, results: list[TargetResult]) -> dict:
-    """The only place that defines the output shape: 5 findings per target, fixed check order."""
+    """The only place that defines the output shape: 6 findings per target (CC1–CC6), fixed check order."""
     findings = [f for r in results for f in r.findings]
     summary = {s: 0 for s in STATUSES}
     for f in findings:
@@ -105,6 +113,12 @@ def build_run(run_id: str, started: datetime, finished: datetime, results: list[
         "finished_at": _iso(finished),
         "summary": summary,
         "findings": findings,
+        # Spec 01 targets[]: souhrn za cíl (nejhorší status, zpráva podle spec 20) a stav každé kontroly.
+        "targets": [
+            {"target": r.target.as_contract(), "status": r.overall, "message": r.message,
+             "checks": {f["check"]: f["status"] for f in r.findings}}
+            for r in results
+        ],
     }
 
 
@@ -114,8 +128,9 @@ def run(cfg: Config, kube, namespace: str | None = None, now: datetime | None = 
     t0 = time.monotonic()
     targets = discover(kube, namespace)
     targets.sort(key=lambda t: (t.host, t.secret_namespace, t.secret_name))
+    info = alerts.collect(cfg.prometheus_url, cfg.timeout_s)
     with ThreadPoolExecutor(max_workers=cfg.concurrency, thread_name_prefix="check") as pool:
-        results = list(pool.map(lambda t: check_target(t, kube, cfg, now), targets))
+        results = list(pool.map(lambda t: check_target(t, kube, cfg, now, info), targets))
     rr = RunResult(build_run(str(uuid.uuid4()), started, datetime.now(timezone.utc), results), results, namespace)
     log.info("run finished", extra={"fields": {
         "run_id": rr.run["run_id"], "namespace": namespace, "targets": len(targets),

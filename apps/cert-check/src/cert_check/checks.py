@@ -13,7 +13,7 @@ from . import certs
 from .config import Config
 from .discovery import Target
 
-CHECKS = ["secret_present", "secret_validity", "dns_resolve", "tls_match", "http_reachable"]
+CHECKS = ["secret_present", "secret_validity", "dns_resolve", "tls_match", "http_reachable", "alert_present"]
 MAX_RESULT = 2000
 
 # getaddrinfo cannot be cancelled. Each lookup runs in its own daemon thread, so the timeout counts from
@@ -245,7 +245,34 @@ def skipped(t: Target, check: str, because: str) -> dict:
 
 
 SOURCE = {"secret_present": "k8s", "secret_validity": "k8s", "dns_resolve": "dns",
-          "tls_match": "tls", "http_reachable": "http"}
+          "tls_match": "tls", "http_reachable": "http", "alert_present": "prometheus"}
+
+
+# --- CC6 ---------------------------------------------------------------------------------------
+
+def cc6_alert_present(t: Target, info) -> dict:
+    """Spec 20, CC6: alert na vypršení existuje a pokrývá host. `info` = alerts.AlertInfo za celý běh."""
+    c = "alert_present"
+    if not info.configured:
+        return finding(t, c, "skip", "Přeskočeno, PROMETHEUS_URL není nastavené.")
+    if info.error:
+        return finding(t, c, "error", "Pravidla alertů v Prometheu nejde načíst.",
+                       [("prometheus", "/api/v1/rules?type=alert", info.error)], confidence="low")
+    names = ", ".join(sorted({r["name"] for r in info.rules})) or "žádná"
+    ev = [("prometheus", "/api/v1/rules?type=alert (pravidla nad metrikami expirace)", names)]
+    if not info.rules:
+        return finding(t, c, "fail", "Na vypršení certifikátu neexistuje žádný alert. Vypršení nikdo neuvidí.", ev)
+    if info.own_rules:
+        covered = t.host in info.covered_hosts
+        ev.append(("prometheus", f'count by (host) (clusterradar_cert_not_after_timestamp_seconds{{host="{t.host}"}})',
+                   "ano" if covered else "žádná data"))
+        if covered:
+            return finding(t, c, "pass", f"Alert na vypršení existuje a host má data ({names}).", ev)
+        if not info.other_rules:
+            return finding(t, c, "warn", "Alert existuje, ale metrika pro tento host zatím nemá data "
+                           "(první běh, nebo Prometheus cert-check nescrapuje).", ev)
+    return finding(t, c, "pass", f"Alert na vypršení existuje ({names}). Pokrytí tohoto hostu neověřeno.", ev,
+                   confidence="medium")
 
 
 def errored(t: Target, check: str, e: BaseException) -> dict:

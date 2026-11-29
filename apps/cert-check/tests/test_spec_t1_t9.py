@@ -14,7 +14,10 @@ T = Target("Ingress", "web", "app", H, "web", "app-tls")
 
 
 def statuses(tr):
-    return {f["check"]: f["status"] for f in tr.findings}
+    """CC1–CC5 (tabulka T1–T9). CC6 bez Prometheu je vždy skip, testuje ho test_alert_present.py."""
+    out = {f["check"]: f["status"] for f in tr.findings}
+    assert out.pop("alert_present") == "skip"
+    return out
 
 
 def run_one(kube, cfg, target=T):

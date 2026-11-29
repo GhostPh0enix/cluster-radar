@@ -51,7 +51,7 @@ def test_many_targets_run_time_bounded(raw, pki):
     rr = runner.run(cfg, kube)
     dt = time.monotonic() - t0
     print(f"50 hanging targets: {dt:.1f}s")
-    assert len(rr.run["findings"]) == 250
+    assert len(rr.run["findings"]) == 300
     assert dt < 15
     txt = metrics.render(rr)
     samples = [ln.rsplit(" ", 1)[0] for ln in txt.splitlines() if ln and not ln.startswith("#")]
