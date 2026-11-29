@@ -11,7 +11,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from .clients import ClientError, Cluster, Monitoring, duration_s
+from .clients import NATIVE, ClientError, Cluster, Monitoring, duration_s
+
+INJECT_TIMEOUT_S = 60
+DELETE_TIMEOUT_S = 60
 from .config import Config
 
 
@@ -80,7 +83,8 @@ class Run:
 
     def execute(self) -> dict[str, Any]:
         s, alert = self.s, self.s["expected_alert"]
-        injected = False
+        injected = False     # objekt poruchy existuje a je potřeba ho uklidit
+        took_effect = False  # porucha se opravdu projevila (Chaos Mesh AllInjected)
         try:
             # 1. Předkontrola
             rule = self.mon.rule_exists(alert)
@@ -101,12 +105,33 @@ class Run:
             # 2. Porucha
             self.state["phase"] = "chaos"
             spec = dict(s.get("spec") or {})
-            spec["selector"] = {"namespaces": [self.cfg.namespace], "labelSelectors": {"app": self.cfg.service}}
-            spec["duration"] = s["duration"]
+            if s["kind"] in NATIVE:
+                spec["podSelector"] = {"matchLabels": {"app": self.cfg.service}}
+            else:
+                spec["selector"] = {"namespaces": [self.cfg.namespace], "labelSelectors": {"app": self.cfg.service}}
+                spec["duration"] = s["duration"]
             self.cluster.create_chaos(s["kind"], self.chaos_name, spec)
             injected = True
             t_inject = self.clock()
             self._event("chaos_started", f"{s['kind']} {self.chaos_name}, trvání {s['duration']}")
+
+            # 2b. Projevila se porucha? Bez toho by chybějící alert vypadal jako slepé místo.
+            last: dict[str, Any] = {}
+
+            def active() -> bool:
+                last.update(self.cluster.chaos_status(s["kind"], self.chaos_name))
+                return bool(last.get("injected"))
+
+            took = self._wait_until(active, INJECT_TIMEOUT_S)
+            if took is None:
+                msg = last.get("message") or "Chaos Mesh poruchu neaplikoval."
+                self._finding("chaos_injected", "error", f"Poruchu se nepodařilo vyvolat: {msg}",
+                              [{"source": "k8s", "query": f"{s['kind']}/{self.chaos_name} status", "result": msg[:500]}])
+                self._event("chaos_failed", msg[:300])
+                self.state["error"] = f"Poruchu se nepodařilo vyvolat, výsledek se nevyhodnocuje: {msg[:300]}"
+                return self._finish(status="error")
+            took_effect = True
+            self._finding("chaos_injected", "pass", f"Porucha působí ({round(took)} s po vytvoření).")
 
             # 3. Alert
             self.state["phase"] = "waiting_alert"
@@ -127,7 +152,7 @@ class Run:
             while remaining > 0:
                 self.sleep(min(self.cfg.poll_s, remaining))
                 remaining = t_inject + duration_s(s["duration"]) - self.clock()
-            self.cluster.delete_chaos(s["kind"], self.chaos_name)
+            self._remove(s["kind"], took_effect)
             injected = False
             self._event("chaos_ended", self.chaos_name)
 
@@ -160,10 +185,21 @@ class Run:
         finally:
             if injected:
                 try:
-                    self.cluster.delete_chaos(s["kind"], self.chaos_name)
+                    self._remove(s["kind"], took_effect)
                     self._event("cleanup", f"{self.chaos_name} smazán")
                 except Exception:  # noqa: BLE001
                     self._event("cleanup_failed", f"{self.chaos_name} se nepodařilo smazat, Chaos Mesh ho ukončí po {s['duration']}")
+
+    def _remove(self, kind: str, took_effect: bool) -> None:
+        """Smaže objekt poruchy a počká, až zmizí. Neprojevenou poruchu drží finalizer Chaos Mesh: ten se odebere.
+        Projevenou poruchu nikdy (finalizer hlídá, že se síť nebo proces opravdu obnoví)."""
+        self.cluster.delete_chaos(kind, self.chaos_name)
+        gone = self._wait_until(lambda: not self.cluster.chaos_status(kind, self.chaos_name)["exists"], DELETE_TIMEOUT_S)
+        if gone is None and not took_effect:
+            self.cluster.force_remove_finalizers(kind, self.chaos_name)
+            self._event("cleanup_forced", f"{self.chaos_name}: odebrán finalizer neprojevené poruchy")
+        elif gone is None:
+            self._event("cleanup_pending", f"{self.chaos_name} čeká na obnovu v Chaos Mesh")
 
     def _finish(self, status: str = "done") -> dict[str, Any]:
         findings = self.state["findings"]

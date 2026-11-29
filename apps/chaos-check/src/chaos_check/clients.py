@@ -16,6 +16,10 @@ from .config import Config
 CHAOS_GROUP = "chaos-mesh.org"
 CHAOS_VERSION = "v1alpha1"
 PLURALS = {"PodChaos": "podchaos", "NetworkChaos": "networkchaos", "StressChaos": "stresschaos", "HTTPChaos": "httpchaos"}
+# Porucha bez Chaos Mesh: běžný Kubernetes objekt (NetworkPolicy vynucuje Cilium). Na Talosu NetworkChaos
+# nefunguje (Chaos Mesh potřebuje legacy iptables, Talos má jen nftables).
+NATIVE = {"NetworkPolicy"}
+KINDS = set(PLURALS) | NATIVE
 
 
 class ClientError(RuntimeError):
@@ -26,6 +30,8 @@ class Cluster(Protocol):
     def load_scenarios(self) -> list[dict[str, Any]]: ...
     def create_chaos(self, kind: str, name: str, spec: dict[str, Any]) -> None: ...
     def delete_chaos(self, kind: str, name: str) -> None: ...
+    def chaos_status(self, kind: str, name: str) -> dict[str, Any]: ...
+    def force_remove_finalizers(self, kind: str, name: str) -> None: ...
 
 
 class Monitoring(Protocol):
@@ -45,6 +51,7 @@ class KubeCluster:
         self.cfg = cfg
         self.core = client.CoreV1Api()
         self.custom = client.CustomObjectsApi()
+        self.net = client.NetworkingV1Api()
         self._api_exc = client.ApiException
 
     def load_scenarios(self) -> list[dict[str, Any]]:
@@ -56,6 +63,15 @@ class KubeCluster:
         return validate_scenarios(data.get("scenarios") or [])
 
     def create_chaos(self, kind: str, name: str, spec: dict[str, Any]) -> None:
+        labels = {"cluster-radar/chaos-check": "true"}
+        if kind == "NetworkPolicy":
+            np = {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy",
+                  "metadata": {"name": name, "namespace": self.cfg.namespace, "labels": labels}, "spec": spec}
+            try:
+                self.net.create_namespaced_network_policy(self.cfg.namespace, np)
+            except self._api_exc as exc:
+                raise ClientError(f"NetworkPolicy nejde vytvořit (HTTP {exc.status}).") from None
+            return
         body = {
             "apiVersion": f"{CHAOS_GROUP}/{CHAOS_VERSION}",
             "kind": kind,
@@ -69,10 +85,45 @@ class KubeCluster:
 
     def delete_chaos(self, kind: str, name: str) -> None:
         try:
-            self.custom.delete_namespaced_custom_object(CHAOS_GROUP, CHAOS_VERSION, self.cfg.namespace, PLURALS[kind], name)
+            if kind == "NetworkPolicy":
+                self.net.delete_namespaced_network_policy(name, self.cfg.namespace)
+            else:
+                self.custom.delete_namespaced_custom_object(CHAOS_GROUP, CHAOS_VERSION, self.cfg.namespace, PLURALS[kind], name)
         except self._api_exc as exc:
             if exc.status != 404:
                 raise ClientError(f"Poruchu {kind}/{name} nejde smazat (HTTP {exc.status}).") from None
+
+    def chaos_status(self, kind: str, name: str) -> dict[str, Any]:
+        """exists, injected (porucha opravdu působí) a poslední zpráva Chaos Mesh."""
+        try:
+            if kind == "NetworkPolicy":
+                self.net.read_namespaced_network_policy(name, self.cfg.namespace)
+                return {"exists": True, "injected": True, "message": ""}
+            obj = self.custom.get_namespaced_custom_object(CHAOS_GROUP, CHAOS_VERSION, self.cfg.namespace, PLURALS[kind], name)
+        except self._api_exc as exc:
+            if exc.status == 404:
+                return {"exists": False, "injected": False, "message": ""}
+            raise ClientError(f"Stav poruchy {kind}/{name} nejde zjistit (HTTP {exc.status}).") from None
+        status = obj.get("status") or {}
+        conds = {c.get("type"): c.get("status") for c in status.get("conditions") or []}
+        messages = [
+            ev.get("message", "")
+            for rec in (status.get("experiment") or {}).get("containerRecords") or []
+            for ev in (rec.get("events") or [])[-1:]
+        ]
+        return {"exists": True, "injected": conds.get("AllInjected") == "True",
+                "message": "; ".join(m for m in messages if m)}
+
+    def force_remove_finalizers(self, kind: str, name: str) -> None:
+        """Jen pro poruchu, která se nikdy neprojevila: Chaos Mesh ji jinak nepustí (finalizer čeká na obnovu)."""
+        if kind in NATIVE:
+            return
+        try:
+            self.custom.patch_namespaced_custom_object(
+                CHAOS_GROUP, CHAOS_VERSION, self.cfg.namespace, PLURALS[kind], name, {"metadata": {"finalizers": []}})
+        except self._api_exc as exc:
+            if exc.status != 404:
+                raise ClientError(f"Finalizer poruchy {kind}/{name} nejde odebrat (HTTP {exc.status}).") from None
 
 
 class HttpMonitoring:
@@ -123,7 +174,7 @@ def duration_s(value: str) -> int:
 def validate_scenarios(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
     for s in items:
-        if s.get("kind") not in PLURALS:
+        if s.get("kind") not in KINDS:
             raise ClientError(f"Scénář {s.get('id')}: nepodporovaný druh poruchy {s.get('kind')!r}.")
         if not s.get("id") or not s.get("expected_alert"):
             raise ClientError("Scénář bez id nebo expected_alert.")

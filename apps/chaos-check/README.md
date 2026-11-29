@@ -8,14 +8,18 @@ a že alert zmizel. Když alert nepřijde, je to nález: slepé místo v alertin
 ## Průběh běhu
 
 1. **Předkontrola**: existuje pravidlo alertu (`/api/v1/rules`), target je `up`, alert nefiruje. Služba v nepořádku = porucha se nespustí.
-2. **Porucha**: vytvoří objekt Chaos Mesh (`PodChaos`, `NetworkChaos`, `StressChaos`, `HTTPChaos`) se selektorem
-   `scn-chaos` / `app=podinfo` a trváním ze scénáře.
+2. **Porucha**: vytvoří objekt Chaos Mesh (`PodChaos`, `StressChaos`, …) se selektorem `scn-chaos` / `app=podinfo`
+   a trváním ze scénáře, nebo běžnou `NetworkPolicy`. Do 60 s ověří, že porucha opravdu působí (`AllInjected`).
+   Když ne, běh skončí chybou a **nevyhodnocuje se jako slepé místo**.
 3. **Alert**: Alertmanager `/api/v2/alerts` každých `POLL_S` sekund do `alert_timeout_s`.
 4. **Konec poruchy**: po uplynutí trvání objekt smaže.
 5. **Obnova**: target `up` a alert pryč do `recovery_timeout_s`.
-6. **Úklid**: objekt se smaže i při chybě.
+6. **Úklid**: objekt se smaže i při chybě a počká se, až zmizí. Porucha, která se nikdy neprojevila, může zůstat
+   viset na finalizeru Chaos Mesh: ten se odebere. U projevené poruchy nikdy (finalizer hlídá obnovu).
 
-Výstup: běh podle spec 01 (`module: chaos-check`), nálezy `alert_rule_present`, `preflight_healthy`, `alert_fired`,
+Na Talosu nejde `NetworkChaos` ani `HTTPChaos` (Chaos Mesh potřebuje legacy iptables, Talos má nftables).
+
+Výstup: běh podle spec 01 (`module: chaos-check`), nálezy `alert_rule_present`, `preflight_healthy`, `chaos_injected`, `alert_fired`,
 `service_recovered`, `alert_resolved`, časová osa (`timeline`), `result` a `matches_expectation` (výsledek odpovídá
 `expected_result` scénáře).
 
@@ -42,7 +46,8 @@ Výstup: běh podle spec 01 (`module: chaos-check`), nálezy `alert_rule_present
 ## Bezpečnost
 
 - Jediný modul, který v clusteru něco mění. Role (`scenarios/K-chaos/rbac.yaml`) jen v `scn-chaos`: `create`, `get`,
-  `list`, `delete` na objekty Chaos Mesh a `get` na ConfigMapu se scénáři. Chaos Mesh má zapnutý filtr namespace
+  `list`, `delete`, `patch` (finalizer) na objekty Chaos Mesh, `create`, `get`, `delete` na NetworkPolicy a `get` na
+  ConfigMapu se scénáři. Chaos Mesh má zapnutý filtr namespace
   (porucha jde jen do namespace s anotací `chaos-mesh.org/inject=enabled`).
 - Spouští ho jen člověk (web). Agent ho volat nesmí.
 
