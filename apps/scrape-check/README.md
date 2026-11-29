@@ -8,6 +8,8 @@ Pro jednu Service deterministicky projde cestu sběru metrik v pevném pořadí:
 Bez AI. V clusteru nic nemění, Secrety nečte. Výsledek jsou vodítka pro agenta, ne příčina.
 
 - Port `8080`: MCP (streamable HTTP) `/mcp` s nástrojem `scrape_check(namespace, service)`, `GET /healthz`.
+- HTTP pro web (stránka Sběr metrik): `POST /api/v1/check` s tělem `{"namespace": "X", "service": "Y"}` → stejný JSON běhu,
+  neplatné jméno = 400.
 - CLI: `scrape-check --namespace X --service Y [--compact]` → JSON běhu na stdout, logy na stderr.
   Exit `0` = běh proběhl (bez ohledu na nálezy), `2` = běh nešel provést (např. neplatné jméno).
 - Logy: 1 řádek = 1 JSON objekt (server na stdout).

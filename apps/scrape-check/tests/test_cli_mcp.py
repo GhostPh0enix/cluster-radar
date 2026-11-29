@@ -42,3 +42,14 @@ async def test_healthz(kube, prom):
     app = create_server(Config(), kube, prom).http_app()
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         assert (await c.get("/healthz")).text == "ok"
+
+
+async def test_http_check_for_web(kube, prom):
+    app = create_server(Config(), kube, prom).http_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.post("/api/v1/check", json={"namespace": "scn-10", "service": "podinfo"})
+        assert r.status_code == 200
+        statuses = {f["check"]: f["status"] for f in r.json()["findings"]}
+        assert statuses["endpoints_ready"] == "fail"
+        assert (await c.post("/api/v1/check", json={"namespace": "scn-10", "service": "--all"})).status_code == 400
+        assert (await c.post("/api/v1/check", content=b"nope")).status_code == 400

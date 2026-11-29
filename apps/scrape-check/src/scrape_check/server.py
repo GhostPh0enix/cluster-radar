@@ -1,11 +1,12 @@
-"""FastMCP server: tool `scrape_check(namespace, service)`, streamable HTTP on /mcp, GET /healthz."""
+"""FastMCP server: tool `scrape_check(namespace, service)`, streamable HTTP on /mcp, GET /healthz,
+POST /api/v1/check for the web (spec 30, spec 50)."""
 
 import asyncio
 import logging
 
 from fastmcp import FastMCP
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse
 
 from . import logs, runner
 from .config import Config
@@ -19,6 +20,21 @@ def create_server(cfg: Config, kube, prom) -> FastMCP:
     @mcp.custom_route("/healthz", methods=["GET"])
     async def healthz(request: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
+
+    @mcp.custom_route("/api/v1/check", methods=["POST"])
+    async def check(request: Request) -> JSONResponse:
+        """Same run JSON as the MCP tool, for the web page "Sběr metrik" (one service per call)."""
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "tělo musí být JSON {\"namespace\": ..., \"service\": ...}"}, status_code=400)
+        try:
+            result = await asyncio.to_thread(runner.run, cfg, kube, prom, body.get("namespace"), body.get("service"))
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return JSONResponse(result)
 
     @mcp.tool
     async def scrape_check(namespace: str, service: str) -> dict:
