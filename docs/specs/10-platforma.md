@@ -43,11 +43,12 @@ kubectl -n cert-manager create secret generic cloudflare-token --from-literal ap
 
 ## Úkoly
 
-- [ ] Talos cluster v OpenStacku
-- [ ] Cilium, Hubble, Tetragon
-- [ ] Gateway API + cert-manager + Cloudflare
-- [ ] ArgoCD + app of apps (`kubectl apply -f argocd/root.yaml`)
-- [ ] kps, Loki, Alloy, Grafana
-- [ ] Kyverno, Kagent
-- [ ] Helm chart `deploy/chart` (aplikace ze spec 20, 30, 41, 50 + PrometheusRule ze spec 20)
-- [ ] Kubeconfig jen pro čtení pro tým
+- [x] Talos cluster v OpenStacku
+- [x] Cilium, Hubble, Tetragon
+- [x] Gateway API + cert-manager + Cloudflare
+- [x] ArgoCD + app of apps (`kubectl apply -f argocd/root.yaml`)
+- [x] kps, Loki, Alloy, Grafana
+- [x] Kyverno, Kagent
+- [x] Helm chart `deploy/chart` (aplikace ze spec 20, 30, 41, 50 + PrometheusRule ze spec 20)
+- [x] ~~Kubeconfig jen pro čtení pro tým~~ nahrazeno: tým pracuje přes web a MR, do clusteru jen Jakub (anti-DDoS e-INFRA, `CLAUDE.md`)
+- [x] Chaos Mesh pro modul 3 (spec 60)

@@ -47,6 +47,8 @@ Pokud nikdo nebude mít čas: agent se v demu ovládá přes Kagent UI. Modul 1 
 - [x] Backend (endpointy, Basic auth, SQLite)
 - [x] Volání agenta přes A2A (URL ověřena při měření, spec 31); proti clusteru z webu zatím netestováno
 - [x] Stránka Certifikáty
-- [x] Stránka Sběr metrik (v UI „Diagnostika metrik“)
+- [x] Stránka Diagnostika metrik (dotaz na agenta)
+- [x] Stránka Kontrola sběru metrik (seznam služeb → scrape-check)
+- [x] Stránka Řízená porucha (spec 60), Testovací scénáře, Měření agenta
 - [x] Dockerfile, README
-- [ ] Nasazení (Secret `web-basic-auth`, zapnout ve `values-web.yaml`) a test proti clusteru
+- [x] Nasazení (Secret `web-basic-auth`, zapnout ve `values-web.yaml`) a test proti clusteru

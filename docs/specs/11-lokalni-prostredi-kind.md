@@ -1,5 +1,9 @@
 # 11 – Lokální prostředí kind
 
+**Stav (29. 11. 2026): nerealizováno, nahrazeno.** Vývoj a testy běží bez clusteru (fixtures `scenarios/fixtures`, demo režim webu,
+mock API v testech), integrace přímo v cloud clusteru (spec 10). Úkoly níže zůstávají jako možné rozšíření.
+
+
 **Osoba:** Jakub · **Termín:** 18. 11. (blokuje všechny)
 
 **Cíl:** Jeden příkaz vytvoří lokální cluster, který se chová jako cloud cluster v bodech důležitých pro vývoj.
