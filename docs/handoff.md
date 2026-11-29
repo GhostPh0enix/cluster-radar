@@ -45,10 +45,12 @@ Funguje (ověřeno na clusteru):
   Měření z webu ověřeno během S10 s Haiku (správně, 13,5 s, 0,004 USD).
 - **Fixtures** `scenarios/fixtures/` (snímek S00–S10 z 29. 11.) pro vývoj scrape-check bez přístupu do clusteru.
 
-Nehotové:
-- `apps/scrape-check` (spec 30, Jana). Bez něj chybí cíl 2 proposalu a srovnání „bez agenta“.
-- Detekce modelu agenta ve webu (Agent CR → ModelConfig) neověřena: záložní hodnota je také haiku. Ověří se při přepnutí na Sonnet.
-- DoD spec 40 (sada dev se Sonnetem), CC6 alert_present (Anna), modul 3 (spec 60, návrh).
+Doplněno 29. 11. večer (ověřeno v clusteru):
+- scrape-check (Jana) nasazený, web Sběr metrik i agent ho používají. Agent se scrape-check: dev 7/7, test 12/12.
+- cert-check CC6 `alert_present` a `targets[]` (Anna). Detekce modelu ve webu ověřena (ukázala Sonnet).
+- Modul 3: K1, K2 (NetworkPolicy) a K4 ověřeny. NetworkChaos na Talosu nejde (legacy iptables), K3 vypuštěn.
+
+Nehotové: jen prezentace. Spec 11 (kind) nahrazen fixtures a cloud clusterem.
 
 ## Další kroky
 

@@ -124,3 +124,16 @@ Kde začít: `apps/cert-check`, `docs/specs/20-kontrola-certifikatu.md`, `scenar
 > na nich v clusteru dává správné výsledky, uvidíš je na https://radar.gphoenix.eu → Testovací scénáře. Proposal slibuje
 > i „ověří, že existuje alert na vypršení“, to zatím neděláme. Prosím CC6 alert_present (nejdřív do spec 20), pak
 > targets[] přímo z cert-check a odškrtnout spec 20. Detail: docs/tym/2026-11-29-stav-a-zadani.md.
+
+## Aktualizace 29. 11. večer: všechno integrované a ověřené v clusteru
+
+Úkoly výše jsou hotové, nic dalšího pro tým nezbývá (kromě prezentace):
+
+| Kdo | Co | Ověření v clusteru |
+|---|---|---|
+| Jana | scrape-check SC1–SC8, CLI, MCP, `POST /api/v1/check`, baseline 3/4 | Sběr metrik na S00–S10: první fail u každého scénáře odpovídá spec 30 |
+| Anna | edge cases, CC6 `alert_present`, `targets[]` | 12 cílů, CC6 pass u hostů s daty, warn u `cc-nosecret` (bez Secretu nejsou data) |
+| Adam | scrape_check v agentovi, testy hubble-mcp na Windows, DoD spec 40 | dev 7/7, test 3× 12/12 se scrape-check (15 s, 0,064 USD) |
+| Jakub | web (Sběr metrik, Řízená porucha, měření), modul 3 | K1 alert 70 s, K2 alert 80–90 s, K4 slepé místo |
+
+Agent je zpět na Haiku. Kritérium úspěchu z proposalu: agent 12/12 vs. bez agenta 3/4.
