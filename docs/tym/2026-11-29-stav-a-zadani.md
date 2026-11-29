@@ -27,20 +27,40 @@ Stav podle `main` k 25. 11. (commit `8757c0a`). Novější commity, které nejso
 - Známé „červené“ stavy v ArgoCD jsou záměrné: `ingress` Degraded (listener `cc-expired` s vypršeným certifikátem),
   `cluster-radar-scenarios` Progressing (Ingressy bez controlleru).
 
+## Kdo potřebuje přístup do clusteru
+
+**Nikdo kromě Jakuba.** Do clusteru (jump server) se dostane jen Jakub. Ostatní pracují přes GitLab (MR) a web
+https://radar.gphoenix.eu (stejné heslo pro všechny, pošle Jakub).
+
+| Potřebuju… | Jak |
+|---|---|
+| Nasadit změnu | MR do `main` → Jakub mergne → CI postaví image → ArgoCD nasadí |
+| Změřit agenta | Web → Testovací scénáře → **Měření agenta**: sada, počet běhů, Spustit. Výsledek je tabulka a **CSV ke stažení** (sloupce jako `measurement.csv`). |
+| Přepnout model agenta | MR s `declarative.modelConfig` v `agent/agent.yaml` (Jakub mergne). Web ukazuje model, který agent skutečně má. |
+| Vyzkoušet cert-check | Web → Certifikáty → Spustit kontrolu |
+| Data z clusteru pro vývoj | `scenarios/fixtures/` (snímek S00–S10 z 29. 11.). Nový snímek → Jakub |
+| Logy, ladění v clusteru | Napsat Jakubovi, co potřebujete (jeden dotaz = jedno SSH spojení, viz `CLAUDE.md`) |
+
+Měření z webu jde z API klíče projektu (rozpočet 100 USD). Sada dev s Haiku ~0,07 USD, se Sonnetem ~0,70 USD.
+Web před spuštěním ukáže odhad ceny. Běží vždy jen jedno měření.
+
 ## Zadání podle lidí
 
 Pořadí v každém bloku = priorita. Termín prezentace podle spec 00: **30. 11.** Pokud se posunul, upravte.
 
 ### Jana: scrape-check a srovnání bez agenta (nejvyšší priorita projektu)
 
-Kde začít: `docs/specs/30-porovnavac-scrape.md`, `docs/specs/01-kontrakt-nalez.md`, scénáře `scenarios/S00–S10`.
+Kde začít: `docs/specs/30-porovnavac-scrape.md`, `docs/specs/01-kontrakt-nalez.md`, scénáře `scenarios/S00–S10`,
+**data z clusteru `scenarios/fixtures/`** (README tam popisuje, co je kde, a jednu chybu ve spec 30, SC8).
 
 1. `apps/scrape-check`: kontroly SC1–SC8, CLI a MCP nástroj `scrape_check(namespace, service)`. Dockerfile, README.
    Vzor struktury: `apps/cert-check` (Python 3.12, uv, uid 10001).
-2. Testy na S00–S10 podle tabulky ve spec 30 (první `fail` u každého scénáře).
+2. Testy na S00–S10 podle tabulky ve spec 30 (první `fail` u každého scénáře). Bez clusteru: mock Kubernetes
+   a Prometheus API, které vrací soubory z `scenarios/fixtures/Sxx/`.
 3. **Baseline bez agenta:** pravidla „první fail → root_cause“ (např. SC2 → `no_endpoints`, SC3 → `no_scrape_config`
    nebo `monitor_selector_mismatch` podle `message`, SC5 → `monitor_not_selected_by_prometheus`, SC7 + `lastError`…).
-   Spustit na sadě `test` a zapsat do `docs/results/baseline.csv` ve stejných sloupcích jako `measurement.csv`.
+   Na fixtures (sada `test` = S03, S04, S06, S08) zapsat do `docs/results/baseline.csv` ve stejných sloupcích jako
+   `measurement.csv` (`model` = `baseline-rules`, tokeny a cena prázdné). Ověření na živém clusteru udělá Jakub po nasazení.
    Tím splníme kritérium úspěchu z proposalu („agent najde správnou příčinu ve více scénářích než postup bez agenta“).
    Očekávám, že baseline selže hlavně u S08 (Kyverno) a S09 (timeout vs. síť), to je argument pro agenta.
 4. Až bude image v registry: Jakub/Adam zapnou `components.scrapeCheck.enabled` a tool v agentovi.
@@ -49,11 +69,11 @@ Kde začít: `docs/specs/30-porovnavac-scrape.md`, `docs/specs/01-kontrakt-nalez
 
 Kde začít: `agent/`, `docs/specs/40-agent.md`, `scenarios/measure.py`, `docs/results/`.
 
-1. **DoD spec 40:** sada `dev` se Sonnetem (min. 6/7). Postup jako u měření: `declarative.modelConfig: sonnet`
-   v `agent/agent.yaml`, push, sync, pak `python3 scenarios/measure.py --set dev --out docs/results/dev-sonnet.csv`
-   (spouštět z jump serveru jedním SSH spojením, viz `docs/handoff.md`). Pak zpět na `haiku`. Cena ~1 USD.
+1. **DoD spec 40:** sada `dev` se Sonnetem (min. 6/7). MR s `declarative.modelConfig: sonnet` v `agent/agent.yaml`,
+   po nasazení web → Testovací scénáře → Měření agenta → Sada dev, 1×. CSV uložit jako `docs/results/dev-sonnet.csv`.
+   Pak MR zpět na `haiku`. Cena ~0,70 USD. Přístup do clusteru nepotřebuješ.
 2. Až bude scrape-check: odkomentovat `scrape-check` v `agent/agent.yaml`, upravit prompt (začít porovnávačem),
-   zopakovat měření sady `test` (3 běhy) → `docs/results/measurement-with-scrape-check.csv`.
+   zopakovat měření sady `test` (3 běhy, z webu) → `docs/results/measurement-with-scrape-check.csv`.
 3. Spec 41: odškrtnout hotové úkoly (hubble-mcp běží), doplnit README, pokud něco chybí.
 4. Modul 3 (pokud zbude čas): runner `apps/chaos-check` podle spec 60.
 
@@ -84,15 +104,18 @@ Kde začít: `apps/cert-check`, `docs/specs/20-kontrola-certifikatu.md`, `scenar
 **Jana:**
 > Ahoj Jano, heads up: web je na https://radar.gphoenix.eu a měření agenta je hotové (12/12, docs/results). Proposal ale
 > slibuje kontrolu sběru metrik bez AI a srovnání s agentem, a to stojí na tvém scrape-check (spec 30), který v repu
-> ještě není. Prosím: 1) apps/scrape-check SC1–SC8 + CLI/MCP, 2) testy na S00–S10, 3) baseline „první fail → příčina“
-> na sadě test do docs/results/baseline.csv. Detail: docs/tym/2026-11-29-stav-a-zadani.md. Commituj jako autorka,
+> ještě není. Přístup do clusteru nepotřebuješ: v scenarios/fixtures/ je snímek dat ze všech scénářů S00–S10
+> (Service, EndpointSlice, monitory, Prometheus CR i targety), stačí mockovat API. Pozor, SC8 ze spec 30 vrací
+> falešné série (detail v README fixtures). Prosím: 1) apps/scrape-check SC1–SC8 + CLI/MCP, 2) testy na S00–S10,
+> 3) baseline „první fail → příčina“ na sadě test do docs/results/baseline.csv. Detail: docs/tym/2026-11-29-stav-a-zadani.md. Commituj jako autorka,
 > ostatní jako Co-authored-by.
 
 **Adam:**
 > Ahoj Adame, heads up: agent běží v clusteru, Sonnet na sadě test 12/12 (docs/results/measurement.csv), web má stránku
-> Diagnostika metrik, která volá tvého agenta přes A2A. Zbývá DoD spec 40: sada dev se Sonnetem (min. 6/7) přes
-> scenarios/measure.py, pak zpět na haiku. Až Jana dodá scrape-check, zapojit ho do agenta a zopakovat měření.
-> Do clusteru jen jedním SSH spojením (CLAUDE.md, jinak nás blokují). Detail: docs/tym/2026-11-29-stav-a-zadani.md.
+> Diagnostika metrik, která volá tvého agenta přes A2A. Zbývá DoD spec 40: sada dev se Sonnetem (min. 6/7).
+> Měříš sám z webu: Testovací scénáře → Měření agenta (tabulka + CSV), přístup do clusteru nepotřebuješ. Model se
+> přepíná MR v agent/agent.yaml (já mergnu), po měření zpět na haiku. Až Jana dodá scrape-check, zapojit ho do agenta
+> a zopakovat měření. Detail: docs/tym/2026-11-29-stav-a-zadani.md.
 
 **Anna:**
 > Ahoj Anno, heads up: přidali jsme cert scénáře C00–C07 (scenarios/C-cert-check, namespace scn-cert) a cert-check
