@@ -8,6 +8,8 @@
 
 - MCP nástroj: `scrape_check(namespace: str, service: str)` → JSON běhu (spec 01)
 - CLI: `scrape-check --namespace X --service Y` → stejný JSON na stdout
+- HTTP pro web (spec 50, port 8080 stejně jako MCP na `/mcp`): `POST /api/v1/check` s tělem
+  `{"namespace": "X", "service": "Y"}` → stejný JSON běhu, `GET /healthz`. Web volá službu po jedné kvůli seznamu služeb.
 - Proměnné: `PROMETHEUS_URL` (výchozí `http://kps-kube-prometheus-stack-prometheus.monitoring:9090`), `PROMETHEUS_CR` (výchozí `monitoring/kps-kube-prometheus-stack-prometheus`)
 - RBAC: `get`, `list` na `services`, `endpointslices`, `pods`, `namespaces`, `servicemonitors`, `podmonitors`, `prometheuses`. **Ne** `secrets`.
 
