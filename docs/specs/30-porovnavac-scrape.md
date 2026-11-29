@@ -54,7 +54,9 @@ Hubble, Kyverno, logy podů (to dělá agent). Logy a alerty jako signál (pozd�
 
 ## Úkoly
 
-- [ ] SC1–SC8
-- [ ] MCP server + CLI
-- [ ] Testy na S00–S10 (tabulka výše)
-- [ ] Dockerfile, README, RBAC v README
+- [x] SC1–SC8
+- [x] MCP server + CLI
+- [x] Testy na S00–S10 (tabulka výše)
+- [x] Dockerfile, README, RBAC v README
+- [x] HTTP `POST /api/v1/check` pro web
+- [x] Baseline bez agenta na sadě test: 3/4 (`docs/results/baseline.csv`, S08 Kyverno ne)

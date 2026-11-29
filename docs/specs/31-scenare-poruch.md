@@ -63,8 +63,8 @@ Porovnání s postupem bez agenta se neměří. Jen se popíše v prezentaci.
 
 ## Úkoly
 
-- [ ] `_base/podinfo`
-- [ ] S00–S10 včetně `expected.yaml`
-- [ ] Ověření každého scénáře (porovnávač + Hubble)
+- [x] `_base/podinfo`
+- [x] S00–S10 včetně `expected.yaml`
+- [x] Ověření každého scénáře (porovnávač + Hubble)
 - [x] Skript `scenarios/measure.py` (spustí otázky, zapíše CSV)
-- [ ] Měření na sadě `test`
+- [x] Měření na sadě `test`
