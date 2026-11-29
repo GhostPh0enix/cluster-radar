@@ -150,7 +150,7 @@ def test_scrape_check_run(client):
 
 
 def test_chaos_demo_run(client):
-    assert [s["id"] for s in client.get("/api/chaos/scenarios", auth=AUTH).json()] == ["K1", "K2", "K3", "K4"]
+    assert [s["id"] for s in client.get("/api/chaos/scenarios", auth=AUTH).json()] == ["K1", "K2", "K4"]
     r = client.post("/api/chaos/runs", json={"scenario": "K4"}, auth=AUTH)
     assert r.status_code == 202
     assert client.post("/api/chaos/runs", json={"scenario": "K1"}, auth=AUTH).status_code == 409

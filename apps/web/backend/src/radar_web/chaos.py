@@ -23,10 +23,9 @@ from .db import Database
 DEMO_SCENARIOS = [
     {"id": "K1", "title": "Pád aplikace", "description": "PodChaos pod-failure, podinfo 3 minuty neběží.",
      "kind": "PodChaos", "duration": "3m", "expected_alert": "ClusterRadarChaosTargetDown", "expected_result": "pass"},
-    {"id": "K2", "title": "Výpadek sítě podu", "description": "NetworkChaos loss 100 %, pod je živý, ale nic z něj neodejde.",
-     "kind": "NetworkChaos", "duration": "3m", "expected_alert": "ClusterRadarChaosTargetDown", "expected_result": "pass"},
-    {"id": "K3", "title": "Pomalá odpověď", "description": "NetworkChaos delay 12 s, scrape timeout je 10 s.",
-     "kind": "NetworkChaos", "duration": "3m", "expected_alert": "ClusterRadarChaosTargetDown", "expected_result": "pass"},
+    {"id": "K2", "title": "Síťová politika odřízne Prometheus",
+     "description": "NetworkPolicy pustí na podinfo všechny namespace kromě monitoring. Vynucuje Cilium.",
+     "kind": "NetworkPolicy", "duration": "3m", "expected_alert": "ClusterRadarChaosTargetDown", "expected_result": "pass"},
     {"id": "K4", "title": "Přetížené CPU bez alertu",
      "description": "StressChaos CPU 100 %. Na saturaci CPU žádné pravidlo není, alert nepřijde (slepé místo).",
      "kind": "StressChaos", "duration": "3m", "expected_alert": "ClusterRadarChaosCpuSaturated", "expected_result": "fail"},

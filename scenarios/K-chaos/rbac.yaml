@@ -7,7 +7,11 @@ metadata:
 rules:
   - apiGroups: ["chaos-mesh.org"]
     resources: ["podchaos", "networkchaos", "stresschaos", "httpchaos"]
-    verbs: ["get", "list", "create", "delete"]
+    # patch jen kvůli odebrání finalizeru poruchy, která se nikdy neprojevila (jinak by zůstala viset).
+    verbs: ["get", "list", "create", "delete", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "create", "delete"]
   - apiGroups: [""]
     resources: ["configmaps"]
     resourceNames: ["chaos-scenarios"]

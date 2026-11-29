@@ -1,6 +1,7 @@
 # Scénáře řízené poruchy (spec 60). chaos-check čte tento ConfigMap (klíč scenarios.yaml) z namespace scn-chaos.
-# spec = spec Chaos Mesh objektu (chaos-mesh.org/v1alpha1, kind podle `kind`). Selektor se doplní automaticky
-# na scn-chaos/app=podinfo, duration ze `duration`.
+# spec = spec Chaos Mesh objektu (chaos-mesh.org/v1alpha1, kind podle `kind`), selektor scn-chaos/app=podinfo
+# a duration se doplní automaticky. kind NetworkPolicy = běžná NetworkPolicy (doplní se podSelector app=podinfo),
+# chaos-check ji po `duration` smaže.
 scenarios:
   - id: K1
     title: Pád aplikace
@@ -15,36 +16,23 @@ scenarios:
     recovery_timeout_s: 300
     expected_result: pass
   - id: K2
-    title: Výpadek sítě podu
-    description: NetworkChaos loss 100 %, pod je živý, ale nic z něj neodejde.
-    kind: NetworkChaos
+    title: Síťová politika odřízne Prometheus
+    description: NetworkPolicy pustí na podinfo všechny namespace kromě monitoring (jako omylem nasazená politika). Vynucuje Cilium.
+    kind: NetworkPolicy
     duration: 3m
     spec:
-      action: loss
-      mode: all
-      direction: to
-      loss:
-        loss: "100"
-        correlation: "100"
+      policyTypes: [Ingress]
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchExpressions:
+                  - {key: kubernetes.io/metadata.name, operator: NotIn, values: [monitoring]}
     expected_alert: ClusterRadarChaosTargetDown
     alert_timeout_s: 180
     recovery_timeout_s: 300
     expected_result: pass
-  - id: K3
-    title: Pomalá odpověď
-    description: NetworkChaos delay 12 s, scrape timeout je 10 s.
-    kind: NetworkChaos
-    duration: 3m
-    spec:
-      action: delay
-      mode: all
-      direction: to
-      delay:
-        latency: 12s
-    expected_alert: ClusterRadarChaosTargetDown
-    alert_timeout_s: 180
-    recovery_timeout_s: 300
-    expected_result: pass
+  # Původní K2 (NetworkChaos loss) a K3 (NetworkChaos delay) na Talosu nejdou: Chaos Mesh potřebuje legacy iptables,
+  # Talos má jen nftables ("unable to set ip tables chains", ověřeno 29. 11. 2026). Viz docs/results/chaos.md.
   - id: K4
     title: Přetížené CPU bez alertu
     description: StressChaos CPU 100 %. Na saturaci CPU v clusteru žádné pravidlo není, alert nepřijde (slepé místo).

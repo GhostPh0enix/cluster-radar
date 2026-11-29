@@ -15,6 +15,7 @@ const PHASES = [
 const CHECK_LABEL = {
   alert_rule_present: "Pravidlo alertu existuje",
   preflight_healthy: "Služba před poruchou v pořádku",
+  chaos_injected: "Porucha se projevila",
   alert_fired: "Alert přišel",
   service_recovered: "Služba se obnovila",
   alert_resolved: "Alert zmizel",
@@ -28,6 +29,9 @@ const EVENT = {
   service_recovered: { icon: HeartPulse, label: "Služba obnovena" },
   alert_resolved: { icon: CheckCircle2, label: "Alert zmizel" },
   cleanup: { icon: Wrench, label: "Úklid" },
+  cleanup_forced: { icon: Wrench, label: "Úklid (finalizer)" },
+  cleanup_pending: { icon: Wrench, label: "Úklid čeká" },
+  chaos_failed: { icon: XCircle, label: "Porucha se neprojevila" },
   error: { icon: XCircle, label: "Chyba" },
 };
 
@@ -173,7 +177,7 @@ export default function Chaos() {
 
       {error || scnError ? <div className="banner warn"><AlertTriangle /><span className="grow">{error || scnError}</span></div> : null}
 
-      <div className="grid-4" style={{ marginBottom: 16 }}>
+      <div className="grid-3" style={{ marginBottom: 16 }}>
         {(scenarios || []).map((s) => (
           <div className="card card-pad stack" style={{ gap: 10 }} key={s.id}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

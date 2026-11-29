@@ -23,9 +23,10 @@ Proč: řízený výpadek je zkouška před výpadkem neřízeným. Proposal, �
 Chart generuje i náhodné hodnoty, které nejdou vypnout (klientské certifikáty chaosd, anotace `rollme`).
 Application je má v `ignoreDifferences` + `RespectIgnoreDifferences`, jinak by selfHeal restartoval pody.
 
-Riziko: `NetworkChaos` používá tc/iptables v síťovém namespace podu. S Cilium (eBPF) ověřit na K2 jako první.
-Záloha: jen `PodChaos`, ten funguje vždy. Partition s cílem v `monitoring` nepoužíváme: filtr namespace by cíl
-mimo `scn-chaos` odmítl.
+**Na Talosu nefunguje `NetworkChaos`, `HTTPChaos` ani `IOChaos`** (ověřeno 29. 11.): Chaos Mesh nastavuje síťové
+poruchy přes legacy iptables, Talos má jen nftables („unable to set ip tables chains“), IOChaos potřebuje FUSE.
+Funguje `PodChaos` a `StressChaos`. Síťová porucha je proto běžná NetworkPolicy, kterou chaos-check vytvoří
+a po trvání smaže (K2). Původní K3 (zpoždění) je vypuštěný.
 
 ## Testovací služba
 
@@ -46,8 +47,7 @@ Scénář = služba, typ poruchy, očekávaný alert, časový limit.
 | ID | Porucha (Chaos Mesh) | Trvání | Očekávaný alert | Limit na alert | Očekávaný výsledek |
 |---|---|---|---|---|---|
 | K1 | `PodChaos` `pod-failure` na podinfo | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
-| K2 | `NetworkChaos` `loss` 100 % z podinfo (direction `to`) | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
-| K3 | `NetworkChaos` `delay` 12 s na podinfo (scrape timeout 10 s) | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
+| K2 | `NetworkPolicy` pustí na podinfo vše kromě namespace `monitoring` (vynucuje Cilium) | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
 | K4 | `StressChaos` CPU 2 workery na 100 % | 3 min | `ClusterRadarChaosCpuSaturated` | 3 min | **fail: alert neexistuje** = ukázka slepého místa |
 
 K4 je záměrně bez pravidla: modul má ukázat, že na saturaci CPU nikdo alert nemá. (Původně HTTPChaos, ale ten
@@ -58,6 +58,7 @@ potřebuje tproxy v podu a s Cilium je riskantní.)
 1. **Předkontrola:** target je `up`, žádný očekávaný alert nefiruje, pravidlo s názvem alertu existuje (`/api/v1/rules`).
    Chybí pravidlo → nález `alert_rule_present = fail`, porucha se přesto spustí (ukáže, že alert nepřijde).
 2. **Porucha:** vytvoří Chaos CR s `duration` ze scénáře. Jen v `scn-chaos`.
+2b. **Porucha působí?** Do 60 s stav `AllInjected` (u NetworkPolicy hned). Jinak běh končí chybou, ne slepým místem.
 3. **Čekání na alert:** Alertmanager `GET /api/v2/alerts?filter=alertname="<alert>"` každých 10 s, do limitu.
 4. **Obnova:** po konci poruchy čekat, až je target `up` a alert pryč (limit 5 min).
 5. **Úklid:** smazat Chaos CR (i při chybě nebo timeoutu).
@@ -111,4 +112,5 @@ Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy
 - [x] Chart: komponenta `chaosCheck`
 - [x] Web: stránka Řízená porucha (backend proxy na chaos-check, demo simulace)
 - [x] Ověření K1 a K4 na clusteru (`docs/results/chaos.md`)
-- [ ] Ověření K2 a K3 (NetworkChaos s Cilium)
+- [x] NetworkChaos na Talosu nefunguje (29. 11.): K2 přepracován na NetworkPolicy, K3 vypuštěn
+- [ ] Ověření nového K2 na clusteru
