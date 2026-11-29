@@ -1,11 +1,12 @@
 # Řízená porucha (modul 3, spec 60): výsledky na clusteru
 
-Spuštěno 29. 11. 2026 přes web (https://radar.gphoenix.eu → Řízená porucha), Chaos Mesh 2.8.8 na Talos, testovací
+Spuštěno 29. 11. 2026 (K2 jako NetworkPolicy po opravě runneru) přes web (https://radar.gphoenix.eu → Řízená porucha), Chaos Mesh 2.8.8 na Talos, testovací
 služba `scn-chaos/podinfo`.
 
 | Scénář | Porucha | Očekávaný alert | Alert | Obnova | Výsledek | Odpovídá očekávání |
 |---|---|---|---|---|---|---|
 | K1 Pád aplikace | PodChaos pod-failure, 3 min | `ClusterRadarChaosTargetDown` | **za 70 s** | služba za 30 s, alert zmizel za 10 s | alerting funguje | ano |
+| K2 Síťová politika odřízne Prometheus | NetworkPolicy bez namespace monitoring, 3 min | `ClusterRadarChaosTargetDown` | **za 80 s** | služba za 10 s, alert zmizel za 10 s | alerting funguje | ano |
 | K4 Přetížené CPU | StressChaos CPU 100 %, 3 min | `ClusterRadarChaosCpuSaturated` (pravidlo neexistuje) | **nepřišel** do 180 s | služba v pořádku | **slepé místo** | ano |
 | K2 (původní) Výpadek sítě | NetworkChaos loss 100 % | `ClusterRadarChaosTargetDown` | – | – | **porucha se neprojevila** | – |
 | K3 (původní) Pomalá odpověď | NetworkChaos delay 12 s | `ClusterRadarChaosTargetDown` | – | – | **porucha se neprojevila** | – |
