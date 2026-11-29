@@ -1,0 +1,106 @@
+# 60 – Řízená porucha a ověření alertu (modul 3)
+
+**Osoba:** NEPŘIŘAZENO (návrh: Jakub platforma, Adam runner) · **Aplikace:** `apps/chaos-check` · **Stav:** NÁVRH
+
+**Cíl:** Na testovací službě vyvolat výpadek nástrojem pro chaos engineering. Ověřit, že se spustil očekávaný alert,
+že se služba obnovila a že alert zase zmizel. Když alert nepřijde, je to nález: slepé místo v alertingu.
+
+Proč: řízený výpadek je zkouška před výpadkem neřízeným. Proposal, „Volitelné rozšíření“.
+
+## Nástroj
+
+**Chaos Mesh** (CNCF, CRD `PodChaos`, `NetworkChaos`, `HTTPChaos`, `StressChaos`). Instalace přes ArgoCD v infra repu
+(`platform/apps/chaos-mesh.yaml`, Helm chart `chaos-mesh`).
+
+| Nastavení | Hodnota | Proč |
+|---|---|---|
+| `chaosDaemon.runtime` / `socketPath` | `containerd` / `/run/containerd/containerd.sock` | Talos používá containerd |
+| `controllerManager.enableFilterNamespace` | `true` | Chaos jen v namespace s anotací `chaos-mesh.org/inject=enabled` |
+| Namespace `chaos-mesh` | PSA `privileged` | chaos-daemon potřebuje privilegia |
+| Dashboard | vypnutý | ovládání jen přes chaos-check a Git |
+
+Riziko: `NetworkChaos` používá tc/iptables v síťovém namespace podu. S Cilium (eBPF) ověřit na K2 jako první.
+Záloha: jen `PodChaos`, ten funguje vždy.
+
+## Testovací služba
+
+Namespace `scn-chaos` (label `cluster-radar/scenario: "true"`, anotace `chaos-mesh.org/inject=enabled`):
+podinfo z `scenarios/_base/podinfo`, `replicas: 1`, ServiceMonitor `release: kps`.
+
+PrometheusRule `scn-chaos/chaos-alerts` (label `release: kps`):
+
+| Alert | Výraz | `for` |
+|---|---|---|
+| `ClusterRadarChaosTargetDown` | `up{namespace="scn-chaos",service="podinfo"} == 0` nebo chybí (`absent(...)`) | 30s |
+
+## Scénáře
+
+Soubor `scenarios/K-chaos/scenarios.yaml` (ConfigMap pro chaos-check). Scénář = služba, typ poruchy, očekávaný alert, časový limit.
+
+| ID | Porucha (Chaos Mesh) | Trvání | Očekávaný alert | Limit na alert | Očekávaný výsledek |
+|---|---|---|---|---|---|
+| K1 | `PodChaos` `pod-failure` na podinfo | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
+| K2 | `NetworkChaos` `partition` scn-chaos ↔ namespace `monitoring` | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
+| K3 | `NetworkChaos` `delay` 12 s na podinfo (scrape timeout 10 s) | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
+| K4 | `HTTPChaos` `abort` (HTTP 500) na `/` | 3 min | `ClusterRadarChaosHighErrorRate` | 3 min | **fail: alert neexistuje** = ukázka slepého místa |
+
+K4 je záměrně bez pravidla: modul má ukázat, že na chybovost služby nikdo alert nemá.
+
+## Průběh běhu
+
+1. **Předkontrola:** target je `up`, žádný očekávaný alert nefiruje, pravidlo s názvem alertu existuje (`/api/v1/rules`).
+   Chybí pravidlo → nález `alert_rule_present = fail`, porucha se přesto spustí (ukáže, že alert nepřijde).
+2. **Porucha:** vytvoří Chaos CR s `duration` ze scénáře. Jen v `scn-chaos`.
+3. **Čekání na alert:** Alertmanager `GET /api/v2/alerts?filter=alertname="<alert>"` každých 10 s, do limitu.
+4. **Obnova:** po konci poruchy čekat, až je target `up` a alert pryč (limit 5 min).
+5. **Úklid:** smazat Chaos CR (i při chybě nebo timeoutu).
+
+Paralelně běží nejvýš 1 scénář. Druhý start během běhu = HTTP 409.
+
+## Výstup (spec 01)
+
+`module: "chaos-check"`. Nálezy (`check`):
+
+| check | pass | fail |
+|---|---|---|
+| `preflight_healthy` | target up, alert nefiruje | jinak (běh se nespustí) |
+| `alert_rule_present` | pravidlo existuje | neexistuje |
+| `alert_fired` | alert firing do limitu; evidence: čas od začátku poruchy | nepřišel do limitu |
+| `service_recovered` | target up do 5 min po konci poruchy | ne |
+| `alert_resolved` | alert zmizel do 5 min | ne |
+
+Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy).
+
+## Rozhraní
+
+- HTTP (port 8080): `GET /api/v1/scenarios`, `POST /api/v1/run {"scenario": "K1"}` (asynchronně, vrátí `run_id`),
+  `GET /api/v1/runs/{id}`, `GET /healthz`.
+- Proměnné: `PROMETHEUS_URL`, `ALERTMANAGER_URL` (`http://kps-kube-prometheus-stack-alertmanager.monitoring:9093`),
+  `SCENARIOS_FILE`.
+- Web (spec 50): stránka **Řízená porucha** v sekci Moduly. Seznam scénářů, tlačítko Spustit, časová osa běhu
+  (porucha → alert → obnova), historie.
+
+## Bezpečnost
+
+- Jediný modul, který v clusteru něco mění. RBAC: `create`, `get`, `delete` na `chaos-mesh.org` jen v `scn-chaos`
+  (Role, ne ClusterRole). Ostatní jen čtení přes Prometheus a Alertmanager.
+- Spouští ho jen člověk (web nebo API). Agent ho volat nesmí.
+- Chaos Mesh filtr namespace: porucha mimo `scn-chaos` nejde vytvořit.
+
+## Testy
+
+| Test | Očekávání |
+|---|---|
+| K1–K3 na clusteru | `alert_fired` pass do 3 min, `service_recovered` a `alert_resolved` pass |
+| K4 | `alert_rule_present` fail, `alert_fired` fail, obnova pass |
+| Druhý start během běhu | 409 |
+| Unit: vyhodnocení časové osy z mock odpovědí Alertmanageru | pass/fail podle limitu |
+
+## Úkoly
+
+- [ ] Infra: Chaos Mesh přes ArgoCD (infra repo), PSA, filtr namespace
+- [ ] `scenarios/K-chaos`: namespace, podinfo, PrometheusRule, scenarios.yaml
+- [ ] `apps/chaos-check`: runner, HTTP API, Dockerfile, README, unit testy
+- [ ] Chart: komponenta `chaosCheck` (Role v `scn-chaos`)
+- [ ] Web: stránka Řízená porucha (backend proxy na chaos-check)
+- [ ] Ověření K1–K4 na clusteru, výsledky do `docs/results/chaos.md`

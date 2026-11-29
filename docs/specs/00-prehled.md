@@ -8,7 +8,7 @@
 |---|---|---|
 | 1 Kontrola certifikátů | Pro každý TLS host provede 5 kontrol (Secret, platnost, DNS, TLS, HTTP). Řekne, které kontroly neprošly. | Ne |
 | 2 Kontrola sběru metrik | Uživatel napíše dotaz: „Ze služby X nechodí metriky. Proč?“ Porovnávač dá vodítka. Agent hledá příčinu krok po kroku. | Ano |
-| 3 Řízená porucha | Mimo rozsah. Jen pokud zbude čas. | – |
+| 3 Řízená porucha | Volitelné, jen pokud zbude čas. Návrh ve spec 60. | – |
 
 Priorita signálů v modulu 2: metriky (nutné) → logy (pokud zbude čas) → alerty (volitelné).
 
@@ -25,7 +25,8 @@ Priorita signálů v modulu 2: metriky (nutné) → logy (pokud zbude čas) → 
 | 31 | Scénáře poruch a měření | Jana (+ Adam při měření) |
 | 40 | Agent | Adam |
 | 41 | Hubble MCP server | Adam |
-| 50 | Web UI a backend | **NEPŘIŘAZENO** |
+| 50 | Web UI a backend | Jakub |
+| 60 | Řízená porucha a ověření alertu (NÁVRH, volitelné) | **NEPŘIŘAZENO** |
 
 ## Etapy
 
