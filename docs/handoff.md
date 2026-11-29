@@ -1,6 +1,7 @@
-# Handoff: stav k 24. 11. 2026 a jak pokračovat
+# Handoff: stav k 29. 11. 2026 a jak pokračovat
 
 Pro novou session (člověk i Claude) na jiném počítači. Doplňuje `docs/nasazeni.md`.
+Přehled projektu: kořenový `README.md`. Stav vůči proposalu a úkoly týmu: `docs/tym/2026-11-29-stav-a-zadani.md`.
 
 ## Rychlý start v nové session
 
@@ -16,7 +17,8 @@ Pro novou session (člověk i Claude) na jiném počítači. Doplňuje `docs/nas
 4. Do nové session Claude Code vlož:
    > Pokračuj podle `docs/handoff.md` v repu cluster-radar. Cluster je dostupný přes jump server
    > `ssh -i ~/.ssh/claude_jump debian@78.128.235.70` (kubectl, helm a kubeconfig jsou tam).
-   > Infra repo je metacentrum-cloud-repo. Dodržuj pravidla připojování v `CLAUDE.md`. Další krok: měření se Sonnetem (spec 31).
+   > Infra repo je metacentrum-cloud-repo. Dodržuj pravidla připojování v `CLAUDE.md`. Úkoly jsou v
+   > `docs/tym/2026-11-29-stav-a-zadani.md` (část Jakub). Commity: autor = vlastník části, ostatní Co-authored-by.
 
 ## Kde to je
 
@@ -24,33 +26,46 @@ Pro novou session (člověk i Claude) na jiném počítači. Doplňuje `docs/nas
 |---|---|
 | Cluster | MetaCentrum Cloud Brno (e-INFRA, OpenStack `Brno1`), Talos 1.14.6, K8s 1.37.1, 3 CP + 5 workerů |
 | Jump server | `debian@78.128.235.70`, privátní 172.16.5.88. Má `kubectl`, `helm`, `talosctl`, kubeconfig v `~/.kube/config`, Talos v `~/talos/_out/` |
-| Ingress LB | 78.128.235.166, Envoy Gateway `radar` (ns `envoy-gateway-system`), hosty `radar.gphoenix.eu`, `argo.gphoenix.eu`, `grafana.gphoenix.eu` |
+| Ingress LB | 78.128.235.166, Envoy Gateway `radar` (ns `envoy-gateway-system`), hosty `radar.gphoenix.eu`, `argo.gphoenix.eu`, `grafana.gphoenix.eu`, testovací `cc-*.78-128-235-166.sslip.io` |
+| Web | https://radar.gphoenix.eu, uživatel `admin`, heslo v Secretu `cluster-radar/web-basic-auth` |
 | Infra (ArgoCD app `platform`) | ArgoCD, cert-manager, Envoy Gateway, kps 93.9.0 (release `kps`), Loki + Alloy, Longhorn, Kyverno 3.10.0 (v1.20), Kagent 0.10.0, Tetragon, Cilium 1.20.5 + Hubble Relay |
-| Aplikace (ArgoCD app `cluster-radar-root`) | `cluster-radar` (cert-check, hubble-mcp), `cluster-radar-web` (prázdné), `cluster-radar-agent`, `cluster-radar-scenarios` (scn-00…scn-10) |
+| Aplikace (ArgoCD app `cluster-radar-root`) | `cluster-radar` (cert-check, hubble-mcp), `cluster-radar-web` (web-backend + HTTPRoute), `cluster-radar-agent`, `cluster-radar-scenarios` (scn-00…scn-10, scn-cert) |
 | Image | `registry.gitlab.com/gh0stph0enix/cluster-radar/<app>:<sha>` a `:main`, staví `.gitlab-ci.yml` na `main`. Registry i repo jsou veřejné. |
 
 ## Stav
 
-Funguje (ověřeno 23. 11. na clusteru):
-- Všechny ArgoCD aplikace Synced/Healthy. `cluster-radar-root` byl jednorázově aplikován ručně (`kubectl apply -f argocd/root.yaml`).
-- cert-check: 3 hosty, 15/15 kontrol pass.
-- hubble-mcp, kagent-tools-ro, agent `scrape-investigator` (Haiku) běží. `kagent-tools-ro` nemá `get secrets` ani `create pods/exec`.
-- Scénáře S00–S10 se v Prometheu chovají podle spec 30. S08 vygeneruje NetworkPolicy přes Kyverno GeneratingPolicy.
-- Agent s Haiku: 11/11 správně (`docs/results/smoke-haiku-2026-11-23.csv`).
+Funguje (ověřeno na clusteru):
+- Všechny ArgoCD aplikace Synced. Záměrně ne Healthy: `ingress` (infra) Degraded kvůli listeneru `https-cc-expired`
+  (vypršený certifikát, scénář C02) a `cluster-radar-scenarios` Progressing (Ingressy bez ingress controlleru).
+  `cluster-radar-root` byl jednorázově aplikován ručně (`kubectl apply -f argocd/root.yaml`).
+- **cert-check**: radar, argo, grafana 15/15 pass. Scénáře C00–C07 v `scn-cert` dávají očekávané výsledky (25. 11.).
+- **Agent** `scrape-investigator` (Haiku), hubble-mcp, kagent-tools-ro (bez `get secrets` a `create pods/exec`).
+- **Měření spec 31**: Sonnet 5.5 na sadě test 12/12, 0 falešných nálezů, 21 s, 0,095 USD na běh (`docs/results/measurement.csv`).
+- **Web** (29. 11.): Přehled, Certifikáty, Diagnostika metrik, Testovací scénáře, **Měření agenta** (sada, běhy, CSV), Nastavení.
+  Měření z webu ověřeno během S10 s Haiku (správně, 13,5 s, 0,004 USD).
+- **Fixtures** `scenarios/fixtures/` (snímek S00–S10 z 29. 11.) pro vývoj scrape-check bez přístupu do clusteru.
 
-- `scenarios/measure.py` ověřen 24. 11. na S07 a S10 (Haiku, 2/2). Tokeny: metadata úlohy mají jen poslední volání modelu, každá zpráva historie má své volání, skript je sčítá (S07: 5 volání, 43 273 in / 4 489 out).
+Nehotové:
+- `apps/scrape-check` (spec 30, Jana). Bez něj chybí cíl 2 proposalu a srovnání „bez agenta“.
+- Detekce modelu agenta ve webu (Agent CR → ModelConfig) neověřena: záložní hodnota je také haiku. Ověří se při přepnutí na Sonnet.
+- DoD spec 40 (sada dev se Sonnetem), CC6 alert_present (Anna), modul 3 (spec 60, návrh).
 
-## Další kroky (v tomto pořadí)
+## Další kroky
 
-1. Spouštění `measure.py` z jump serveru (repo tam není, posílá se v témže SSH spojení, viz `CLAUDE.md`):
-   ```
-   tar cf - scenarios | ssh -i ~/.ssh/claude_jump debian@78.128.235.70 'rm -rf /tmp/cr && mkdir -p /tmp/cr && tar xf - -C /tmp/cr && cd /tmp/cr && python3 scenarios/measure.py --scenarios S07,S10 --out /tmp/cr/test.csv --raw-dir /tmp/cr/raw; cat /tmp/cr/test.csv'
-   ```
-2. ~~Měření podle spec 31~~ hotovo 24. 11.: 12/12, prům. 21 s a 0,095 USD na běh (`docs/results/measurement.csv`).
-3. **DoD spec 40**: sada `dev` se Sonnetem, min. 6/7 správně.
-4. **scrape-check** (Jana, spec 30) až bude v repu: `components.scrapeCheck.enabled: true` v `deploy/chart/values.yaml` a odkomentovat `scrape-check` v `agent/agent.yaml`.
-5. **Web** (spec 50, nepřiřazeno): po vzniku `apps/web` zapnout ve `values-web.yaml`, vytvořit Secret `cluster-radar/web-basic-auth`.
-6. **Infra repo (doporučení)**: health check `argoproj.io/Application` do `argocd-cm` (jinak nefungují sync waves), přesunout `cluster-radar-root` do `platform/apps/`, omezit vestavěný `kagent-tools` (má cluster-admin).
+Úkoly všech členů týmu a jejich pořadí: `docs/tym/2026-11-29-stav-a-zadani.md`. Jakub (a Claude u něj):
+1. ~~Kořenový `README.md`~~ hotovo 29. 11.
+2. ~~Aktualizovat tento handoff~~ hotovo 29. 11.
+3. Podklady pro prezentaci (výsledky měření, demo přes Testovací scénáře, slepá místa C02, K4).
+4. Web: stránka „Kontrola sběru metrik“ (seznam služeb → SC1–SC8), nejdřív v demo režimu na fixtures.
+5. Modul 3 (spec 60), jen pokud zbude čas.
+6. Průběžně: MR kolegů, nasazení, měření a ladění v clusteru (kolegové přístup nemají).
+7. Infra repo (doporučení): health check `argoproj.io/Application` do `argocd-cm`, přesunout `cluster-radar-root`
+   do `platform/apps/`, omezit vestavěný `kagent-tools` (má cluster-admin).
+
+Spouštění `measure.py` z jump serveru (jinak stačí web, Testovací scénáře → Měření agenta):
+```
+tar cf - scenarios | ssh -i ~/.ssh/claude_jump debian@78.128.235.70 'rm -rf /tmp/cr && mkdir -p /tmp/cr && tar xf - -C /tmp/cr && cd /tmp/cr && python3 scenarios/measure.py --scenarios S07,S10 --out /tmp/cr/test.csv --raw-dir /tmp/cr/raw; cat /tmp/cr/test.csv'
+```
 
 ## Na co si dát pozor (zjištěno při nasazení)
 
@@ -62,6 +77,11 @@ Funguje (ověřeno 23. 11. na clusteru):
 - Nedostupný RemoteMCPServer v `agent.yaml` shodí celý běh agenta.
 - Kyverno 1.20 nepřijímá `kyverno.io/v1 ClusterPolicy`, používá se `policies.kyverno.io/v1 GeneratingPolicy`.
 - podinfo potřebuje `runAsUser: 100` (image má uživatele jménem).
+- **Nový build s tagem `main`** se do podu dostane jen při změně pod template nebo smazáním podu (`kubectl -n cluster-radar delete pod -l app.kubernetes.io/name=web-backend`), Deployment se sám nezmění.
+- Cert scénáře: certifikáty generuje Job `cert-generator` (ArgoCD hook **Sync**, wave 1) při každém syncu. PostSync nejde: ArgoCD čeká na health Ingressů, které bez controlleru nikdy nejsou Healthy. Zaseknutý sync: `kubectl -n argocd patch application cluster-radar-scenarios --type merge -p '{"status":{"operationState":{"phase":"Terminating"}}}'`.
+- Envoy Gateway vypršený certifikát odmítne (listener ResolvedRefs=False, host nefunguje). Proto u C02 selže i TLS a HTTP.
+- Hosty `*.78-128-235-166.sslip.io` se přeloží veřejně na IP ingress LB. `*.gphoenix.eu` mimo existující záznamy vede na Cloudflare (wildcard proxy), ne do clusteru.
+- Web DB (SQLite na PVC) se při startu sama doplní o nové sloupce a tabulky (`MIGRATIONS` v `db.py`).
 - Agent přes A2A bez port-forwardu: `kubectl create --raw /api/v1/namespaces/kagent/services/kagent-controller:8083/proxy/api/a2a/kagent/scrape-investigator/ -f q.json` (JSON-RPC `message/send`).
 - Na jump serveru nepoužívat `pkill -f port-forward` uvnitř `ssh '...'`, zabije i vlastní SSH session.
 - Síť: 23.–24. 11. byly MUNI a e-INFRA Brno (147.251.x, 78.128.235.x) z domácí IP 78.80.81.157 nedostupné (provoz se ztrácel za `nix2-100ge.cesnet.cz`), přes VPN to jde. Nejspíš blokace IP anti-DDoS ochranou po opakovaných spojeních. **Pravidla pro připojování jsou v `CLAUDE.md`: minimum spojení, žádné retry smyčky.**
