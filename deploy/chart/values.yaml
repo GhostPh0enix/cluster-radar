@@ -67,7 +67,7 @@ components:
 
   # Spec 30 (Jana). Aplikace zatím v repu není -> vypnuto. RBAC podle spec 30 (bez secrets).
   scrapeCheck:
-    enabled: false
+    enabled: true
     name: scrape-check
     image: scrape-check
     kubeApi: true
