@@ -1,6 +1,6 @@
 # 60 – Řízená porucha a ověření alertu (modul 3)
 
-**Osoba:** NEPŘIŘAZENO (návrh: Jakub platforma, Adam runner) · **Aplikace:** `apps/chaos-check` · **Stav:** NÁVRH
+**Osoba:** Jakub (platforma, scénáře, web), Adam (runner) · **Aplikace:** `apps/chaos-check` · **Stav:** implementováno 29. 11., čeká na ověření v clusteru
 
 **Cíl:** Na testovací službě vyvolat výpadek nástrojem pro chaos engineering. Ověřit, že se spustil očekávaný alert,
 že se služba obnovila a že alert zase zmizel. Když alert nepřijde, je to nález: slepé místo v alertingu.
@@ -17,10 +17,15 @@ Proč: řízený výpadek je zkouška před výpadkem neřízeným. Proposal, �
 | `chaosDaemon.runtime` / `socketPath` | `containerd` / `/run/containerd/containerd.sock` | Talos používá containerd |
 | `controllerManager.enableFilterNamespace` | `true` | Chaos jen v namespace s anotací `chaos-mesh.org/inject=enabled` |
 | Namespace `chaos-mesh` | PSA `privileged` | chaos-daemon potřebuje privilegia |
-| Dashboard | vypnutý | ovládání jen přes chaos-check a Git |
+| Dashboard, DNS server | vypnuté | ovládání jen přes chaos-check a Git |
+| `webhook.certManager.enabled` | `true` | jinak Helm generuje certifikát při každém renderu a ArgoCD vidí stálý rozdíl |
+
+Chart generuje i náhodné hodnoty, které nejdou vypnout (klientské certifikáty chaosd, anotace `rollme`).
+Application je má v `ignoreDifferences` + `RespectIgnoreDifferences`, jinak by selfHeal restartoval pody.
 
 Riziko: `NetworkChaos` používá tc/iptables v síťovém namespace podu. S Cilium (eBPF) ověřit na K2 jako první.
-Záloha: jen `PodChaos`, ten funguje vždy.
+Záloha: jen `PodChaos`, ten funguje vždy. Partition s cílem v `monitoring` nepoužíváme: filtr namespace by cíl
+mimo `scn-chaos` odmítl.
 
 ## Testovací služba
 
@@ -35,16 +40,18 @@ PrometheusRule `scn-chaos/chaos-alerts` (label `release: kps`):
 
 ## Scénáře
 
-Soubor `scenarios/K-chaos/scenarios.yaml` (ConfigMap pro chaos-check). Scénář = služba, typ poruchy, očekávaný alert, časový limit.
+Soubor `scenarios/K-chaos/scenarios.yaml` → ConfigMap `scn-chaos/chaos-scenarios`, chaos-check ji čte přes API (změna scénáře = commit, bez buildu).
+Scénář = služba, typ poruchy, očekávaný alert, časový limit.
 
 | ID | Porucha (Chaos Mesh) | Trvání | Očekávaný alert | Limit na alert | Očekávaný výsledek |
 |---|---|---|---|---|---|
 | K1 | `PodChaos` `pod-failure` na podinfo | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
-| K2 | `NetworkChaos` `partition` scn-chaos ↔ namespace `monitoring` | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
+| K2 | `NetworkChaos` `loss` 100 % z podinfo (direction `to`) | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
 | K3 | `NetworkChaos` `delay` 12 s na podinfo (scrape timeout 10 s) | 3 min | `ClusterRadarChaosTargetDown` | 3 min | pass |
-| K4 | `HTTPChaos` `abort` (HTTP 500) na `/` | 3 min | `ClusterRadarChaosHighErrorRate` | 3 min | **fail: alert neexistuje** = ukázka slepého místa |
+| K4 | `StressChaos` CPU 2 workery na 100 % | 3 min | `ClusterRadarChaosCpuSaturated` | 3 min | **fail: alert neexistuje** = ukázka slepého místa |
 
-K4 je záměrně bez pravidla: modul má ukázat, že na chybovost služby nikdo alert nemá.
+K4 je záměrně bez pravidla: modul má ukázat, že na saturaci CPU nikdo alert nemá. (Původně HTTPChaos, ale ten
+potřebuje tproxy v podu a s Cilium je riskantní.)
 
 ## Průběh běhu
 
@@ -82,8 +89,8 @@ Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy
 
 ## Bezpečnost
 
-- Jediný modul, který v clusteru něco mění. RBAC: `create`, `get`, `delete` na `chaos-mesh.org` jen v `scn-chaos`
-  (Role, ne ClusterRole). Ostatní jen čtení přes Prometheus a Alertmanager.
+- Jediný modul, který v clusteru něco mění. RBAC: `create`, `get`, `list`, `delete` na `chaos-mesh.org` jen v `scn-chaos`
+  (Role v `scenarios/K-chaos/rbac.yaml`, ne ClusterRole) a `get` na ConfigMapu se scénáři. Ostatní jen čtení přes Prometheus a Alertmanager.
 - Spouští ho jen člověk (web nebo API). Agent ho volat nesmí.
 - Chaos Mesh filtr namespace: porucha mimo `scn-chaos` nejde vytvořit.
 
@@ -98,9 +105,9 @@ Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy
 
 ## Úkoly
 
-- [ ] Infra: Chaos Mesh přes ArgoCD (infra repo), PSA, filtr namespace
-- [ ] `scenarios/K-chaos`: namespace, podinfo, PrometheusRule, scenarios.yaml
-- [ ] `apps/chaos-check`: runner, HTTP API, Dockerfile, README, unit testy
-- [ ] Chart: komponenta `chaosCheck` (Role v `scn-chaos`)
-- [ ] Web: stránka Řízená porucha (backend proxy na chaos-check)
+- [x] Infra: Chaos Mesh přes ArgoCD (infra repo `platform/apps/chaos-mesh.yaml`), PSA, filtr namespace
+- [x] `scenarios/K-chaos`: namespace, podinfo, PrometheusRule, scenarios.yaml, Role
+- [x] `apps/chaos-check`: runner, HTTP API, Dockerfile, README, unit testy (8)
+- [x] Chart: komponenta `chaosCheck`
+- [x] Web: stránka Řízená porucha (backend proxy na chaos-check, demo simulace)
 - [ ] Ověření K1–K4 na clusteru, výsledky do `docs/results/chaos.md`

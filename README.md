@@ -15,7 +15,7 @@ Zadání a motivace: [`proposal.md`](proposal.md).
 |---|---|---|---|---|
 | **1 Kontrola certifikátů** | Pro každý TLS host z Ingress a Gateway API ověří Secret, platnost, DNS, že služba certifikát opravdu vrací, a HTTP. Metriky a alert na vypršení. | ne | [`apps/cert-check`](apps/cert-check) | [20](docs/specs/20-kontrola-certifikatu.md) |
 | **2 Kontrola sběru metrik** | Porovnávač projde cestu sběru (Service → monitor → Prometheus → target → série). AI agent na otázku „proč nechodí metriky ze služby X“ najde příčinu. | ano | [`apps/scrape-check`](docs/specs/30-porovnavac-scrape.md) (rozpracované), [`agent/`](agent), [`apps/hubble-mcp`](apps/hubble-mcp) | [30](docs/specs/30-porovnavac-scrape.md), [40](docs/specs/40-agent.md), [41](docs/specs/41-hubble-mcp.md) |
-| **3 Řízená porucha** | Vyvolá výpadek (Chaos Mesh) a ověří, že přišel očekávaný alert. Volitelné. | ne | – | [60](docs/specs/60-rizena-porucha.md) (návrh) |
+| **3 Řízená porucha** | Vyvolá výpadek (Chaos Mesh) a ověří, že přišel očekávaný alert a služba se obnovila. Chybějící alert = slepé místo. | ne | [`apps/chaos-check`](apps/chaos-check), [`scenarios/K-chaos`](scenarios/K-chaos) | [60](docs/specs/60-rizena-porucha.md) |
 | **Web** | Přehled, výsledky kontrol, dotaz na agenta, testovací scénáře, měření agenta | – | [`apps/web`](apps/web) | [50](docs/specs/50-web-ui-a-backend.md) |
 
 Výstup všech modulů má jednotný formát nálezu a diagnózy: [spec 01](docs/specs/01-kontrakt-nalez.md).
@@ -63,12 +63,13 @@ HTTP 503, host bez DNS) dává očekávané výsledky ([`scenarios/README.md`](s
 ```
 apps/
   cert-check/      modul 1 (Python, CLI + HTTP API, /metrics)
+  chaos-check/     modul 3, řízená porucha přes Chaos Mesh a ověření alertu
   hubble-mcp/      MCP server nad Hubble pro agenta
   web/             web: FastAPI backend + React frontend v jednom image
 agent/             Kagent 0.10: Agent, ModelConfig, MCP servery, kagent-tools-ro (RBAC jen čtení)
 deploy/chart/      Helm chart pro aplikace (values.yaml jádro, values-web.yaml web)
 argocd/            app of apps: cluster-radar, -web, -agent, -scenarios
-scenarios/         scénáře poruch S00–S10 (metriky), C-cert-check (certifikáty), measure.py, fixtures/
+scenarios/         scénáře S00–S10 (metriky), C-cert-check (certifikáty), K-chaos (řízená porucha), measure.py, fixtures/
 docs/
   specs/           specifikace (zdroj pravdy), 00-prehled.md je rozcestník
   results/         výsledky měření

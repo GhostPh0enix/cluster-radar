@@ -1,0 +1,23 @@
+# Alerty, které má řízená porucha spustit (spec 60). Prometheus (kps) vybírá pravidla s labelem release: kps.
+# Záměrně tu NENÍ pravidlo ClusterRadarChaosCpuSaturated: scénář K4 ukazuje slepé místo (alert nepřijde).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: chaos-alerts
+  labels:
+    release: kps
+spec:
+  groups:
+    - name: cluster-radar-chaos
+      rules:
+        - alert: ClusterRadarChaosTargetDown
+          # Target je down, nebo zmizel (pod není ready, Service nemá endpointy).
+          expr: |
+            up{namespace="scn-chaos", service="podinfo"} == 0
+              or absent(up{namespace="scn-chaos", service="podinfo"})
+          for: 30s
+          labels:
+            severity: warning
+            cluster_radar: chaos
+          annotations:
+            summary: Prometheus nesbírá metriky ze scn-chaos/podinfo.

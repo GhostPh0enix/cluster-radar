@@ -1,0 +1,62 @@
+# Scénáře řízené poruchy (spec 60). chaos-check čte tento ConfigMap (klíč scenarios.yaml) z namespace scn-chaos.
+# spec = spec Chaos Mesh objektu (chaos-mesh.org/v1alpha1, kind podle `kind`). Selektor se doplní automaticky
+# na scn-chaos/app=podinfo, duration ze `duration`.
+scenarios:
+  - id: K1
+    title: Pád aplikace
+    description: PodChaos pod-failure, podinfo 3 minuty neběží.
+    kind: PodChaos
+    duration: 3m
+    spec:
+      action: pod-failure
+      mode: all
+    expected_alert: ClusterRadarChaosTargetDown
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: pass
+  - id: K2
+    title: Výpadek sítě podu
+    description: NetworkChaos loss 100 %, pod je živý, ale nic z něj neodejde.
+    kind: NetworkChaos
+    duration: 3m
+    spec:
+      action: loss
+      mode: all
+      direction: to
+      loss:
+        loss: "100"
+        correlation: "100"
+    expected_alert: ClusterRadarChaosTargetDown
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: pass
+  - id: K3
+    title: Pomalá odpověď
+    description: NetworkChaos delay 12 s, scrape timeout je 10 s.
+    kind: NetworkChaos
+    duration: 3m
+    spec:
+      action: delay
+      mode: all
+      direction: to
+      delay:
+        latency: 12s
+    expected_alert: ClusterRadarChaosTargetDown
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: pass
+  - id: K4
+    title: Přetížené CPU bez alertu
+    description: StressChaos CPU 100 %. Na saturaci CPU v clusteru žádné pravidlo není, alert nepřijde (slepé místo).
+    kind: StressChaos
+    duration: 3m
+    spec:
+      mode: all
+      stressors:
+        cpu:
+          workers: 2
+          load: 100
+    expected_alert: ClusterRadarChaosCpuSaturated
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: fail

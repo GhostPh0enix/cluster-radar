@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Modul 3, řízená porucha (spec 60): testovací služba, očekávané alerty a scénáře K1–K4.
+# Poruchy vytváří chaos-check (apps/chaos-check) až na pokyn člověka z webu, ArgoCD je nespravuje.
+namespace: scn-chaos
+
+resources:
+  - namespace.yaml
+  - ../_base/podinfo
+  - alerts.yaml
+  - rbac.yaml
+
+configMapGenerator:
+  - name: chaos-scenarios
+    files:
+      - scenarios.yaml
+    options:
+      disableNameSuffixHash: true

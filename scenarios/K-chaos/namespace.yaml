@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scn-chaos
+  labels:
+    cluster-radar/scenario: "true"
+  annotations:
+    # Chaos Mesh (enableFilterNamespace) smí poruchu vytvořit jen v namespace s touto anotací.
+    chaos-mesh.org/inject: enabled

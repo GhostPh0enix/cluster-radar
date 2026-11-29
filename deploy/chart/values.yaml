@@ -88,6 +88,20 @@ components:
       requests: {cpu: 20m, memory: 96Mi}
       limits: {memory: 256Mi}
 
+  # Spec 60, řízená porucha (modul 3). Role na poruchy je v scenarios/K-chaos/rbac.yaml (jen namespace scn-chaos).
+  chaosCheck:
+    enabled: true
+    name: chaos-check
+    image: chaos-check
+    kubeApi: true
+    env:
+      PROMETHEUS_URL: http://kps-kube-prometheus-stack-prometheus.monitoring:9090
+      ALERTMANAGER_URL: http://kps-kube-prometheus-stack-alertmanager.monitoring:9093
+      CHAOS_NAMESPACE: scn-chaos
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 192Mi}
+
   # Spec 50, backend (FastAPI). Aplikace zatím neexistuje. Zapíná se ve values-web.yaml.
   # Klienti backendu: cert-check (HTTP API modulu 1) a Kagent A2A (agent modulu 2).
   webBackend:
@@ -109,6 +123,7 @@ components:
       DB_PATH: /data/radar.db
       AGENT_NAMESPACE: kagent
       AGENT_NAME: scrape-investigator
+      CHAOS_CHECK_URL: http://chaos-check.cluster-radar.svc:8080
     # Secret web-basic-auth vytváří Jakub ručně (spec 10), není v Gitu.
     secretEnv:
       - {name: WEB_BASIC_AUTH_USERNAME, secret: web-basic-auth, key: username}

@@ -9,6 +9,8 @@ components:
     enabled: false
   scrapeCheck:
     enabled: false
+  chaosCheck:
+    enabled: false
   webBackend:
     enabled: true
   webFrontend:

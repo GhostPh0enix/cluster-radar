@@ -16,3 +16,4 @@ resources:
   - S09-scrape-timeout
   - S10-no-endpoints
   - C-cert-check
+  - K-chaos
