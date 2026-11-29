@@ -55,6 +55,8 @@ agent 4/4 scénářů sady test (12/12 běhů), bez agenta 3/4. Bez agenta selž
 | Měření | Model | Správně | Falešné nálezy | Průměrný čas | Průměrná cena |
 |---|---|---|---|---|---|
 | Sada `test` (S03, S04, S06, S08), 3 běhy | Claude Sonnet 5.5 | **12 / 12** | 0 | 21 s | 0,095 USD |
+| Sada `test`, 3 běhy, agent **se scrape-check** | Claude Sonnet 5.5 | **12 / 12** | 0 | 15 s | 0,064 USD |
+| Sada `dev` (DoD spec 40), agent se scrape-check | Claude Sonnet 5.5 | **7 / 7** | 0 | 16 s | 0,064 USD |
 | Všechny scénáře S00–S10, 1 běh (kontrolní) | Claude Haiku 5.5 | 11 / 11 | 0 | – | – |
 | Sada `test`, **bez agenta** (porovnávač + pravidla „první fail → příčina“) | – | 3 / 4 | 0 | < 1 s | 0 |
 
