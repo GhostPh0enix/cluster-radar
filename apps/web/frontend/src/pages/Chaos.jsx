@@ -4,7 +4,8 @@ import {
 } from "lucide-react";
 
 import { api, useApi } from "../api.js";
-import { STATUS, fmtTime } from "../format.js";
+import { fmtTime } from "../format.js";
+import { PageHead, RunPicker, StatusIcon } from "../ui.jsx";
 
 const PHASES = [
   { id: "preflight", label: "Předkontrola" },
@@ -57,30 +58,32 @@ function RunDetail({ run }) {
   const st = run.live || run.result || {};
   const scenario = st.scenario || {};
   const done = run.status !== "running";
+  const tl = st.timeline || [];
+  const t0 = tl.find((e) => e.event === "chaos_started")?.offset_s;
+  const t1 = tl.find((e) => e.event === "alert_fired")?.offset_s;
+  const alertAfter = t0 != null && t1 != null ? Math.round(t1 - t0) : null;
   return (
     <div className="card">
       <div className="card-head" style={{ alignItems: "flex-start" }}>
         <div>
-          <div className="eyebrow">{scenario.id} · {scenario.kind} · {scenario.duration}</div>
-          <h2 style={{ marginTop: 4, fontSize: 18 }}>{scenario.title || "Běh"}</h2>
-          <div className="muted" style={{ marginTop: 2 }}>Očekávaný alert <code>{scenario.expected_alert}</code> · {fmtTime(run.started_at)}</div>
+          <div className="muted">{scenario.id} · {scenario.title || "Běh"} · {fmtTime(run.started_at)}</div>
+          <div className="root-cause" style={{ color: done ? (st.result === "pass" ? "var(--ok)" : "var(--fail)") : undefined }}>
+            {!done ? "Probíhá…" : run.status === "error" ? "Chyba běhu"
+              : st.result === "pass" ? `Alert přišel${alertAfter != null ? ` za ${alertAfter} s` : ""}` : "Alert nepřišel"}
+          </div>
         </div>
-        <div className="chips" style={{ justifyContent: "flex-end" }}>
-          {done && st.result ? <span className={`pill ${st.result}`}>{st.result === "pass" ? "Alerting funguje" : "Nalezeno slepé místo"}</span> : null}
-          {done && st.matches_expectation != null ? (
-            <span className={`pill ${st.matches_expectation ? "brand" : "warn"}`}>
-              {st.matches_expectation ? "Odpovídá očekávání" : "Neodpovídá očekávání"}
-            </span>
-          ) : null}
-          {run.status === "error" ? <span className="pill error">Chyba</span> : null}
-        </div>
+        {done && st.matches_expectation != null ? (
+          <span className={`pill ${st.matches_expectation ? "pass" : "warn"}`} title="Výsledek oproti očekávání scénáře">
+            {st.matches_expectation ? "Podle očekávání" : "Proti očekávání"}
+          </span>
+        ) : null}
       </div>
       <div className="card-body stack">
-        <Stepper phase={done ? "finished" : st.phase} />
+        {!done ? <Stepper phase={st.phase} /> : null}
         {run.error ? <div className="banner warn" style={{ margin: 0 }}><AlertTriangle /><span className="grow">{run.error}</span></div> : null}
         <div className="grid-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
           <div>
-            <h2 style={{ fontSize: 14, marginBottom: 8 }}>Časová osa</h2>
+            <h3>Průběh</h3>
             <ol className="timeline">
               {(st.timeline || []).map((e, i) => {
                 const meta = EVENT[e.event] || { icon: Zap, label: e.event };
@@ -92,7 +95,7 @@ function RunDetail({ run }) {
                     </span>
                     <div>
                       <b style={{ color: "var(--ink-strong)" }}>{meta.label}</b> <span className="muted mono">+{e.offset_s} s</span>
-                      <div className="muted" style={{ fontSize: 12.5 }}>{e.detail}</div>
+                      <div className="faint">{e.detail}</div>
                     </div>
                   </li>
                 );
@@ -101,15 +104,11 @@ function RunDetail({ run }) {
             </ol>
           </div>
           <div>
-            <h2 style={{ fontSize: 14, marginBottom: 8 }}>Kontroly</h2>
+            <h3>Kontroly</h3>
             {(st.findings || []).map((f) => (
-              <div className="status-row" key={f.check}>
-                <span className={`dot ${f.status === "pass" ? "ok" : f.status === "skip" ? "" : "fail"}`} />
-                <div className="grow">
-                  <div style={{ fontWeight: 600, color: "var(--ink-strong)" }}>{CHECK_LABEL[f.check] || f.check}</div>
-                  <div className="muted" style={{ fontSize: 12.5 }}>{f.message}</div>
-                </div>
-                <span className={`pill ${f.status}`}>{STATUS[f.status]}</span>
+              <div className="status-row" key={f.check} title={f.message}>
+                <StatusIcon status={f.status} />
+                <div className="grow">{CHECK_LABEL[f.check] || f.check}</div>
               </div>
             ))}
           </div>
@@ -164,37 +163,32 @@ export default function Chaos() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Modul 3 · chaos engineering</div>
-          <h1>Řízená porucha</h1>
-          <p className="lead">
-            Vyvolá výpadek testovací služby (Chaos Mesh) a ověří, že přišel očekávaný alert a služba se obnovila.
-            Zkouška před neřízeným výpadkem. Porucha jde jen do namespace scn-chaos.
-          </p>
-        </div>
-      </div>
+      <PageHead
+        title="Porucha"
+        info="Vyvolá řízený výpadek testovací služby scn-chaos/podinfo (Chaos Mesh) a ověří, že přišel očekávaný alert a služba se obnovila. Některé scénáře záměrně ukazují slepé místo, kde alert chybí. Celý běh trvá 6–8 min."
+      >
+        <RunPicker
+          runs={runs} selectedId={selectedId} onSelect={setSelectedId}
+          describe={(r) => `${r.scenario || "…"} · ${r.status === "running" ? "běží" : r.result_status === "pass" ? "alert přišel" : r.result_status === "fail" ? "slepé místo" : "chyba"}`}
+        />
+      </PageHead>
 
       {error || scnError ? <div className="banner warn"><AlertTriangle /><span className="grow">{error || scnError}</span></div> : null}
 
       <div className="grid-3" style={{ marginBottom: 16 }}>
         {(scenarios || []).map((s) => (
-          <div className="card card-pad stack" style={{ gap: 10 }} key={s.id}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className="pill brand mono">{s.id}</span>
-              <h2 style={{ flex: 1, fontSize: 15 }}>{s.title}</h2>
+          <div className="card card-pad scenario-card" key={s.id} title={`${s.description}\n\nPorucha: ${s.kind} · ${s.duration}\nAlert: ${s.expected_alert}`}>
+            <div className="row-title">
+              <span className="mono faint">{s.id}</span>
+              <h2 style={{ flex: 1 }}>{s.title}</h2>
             </div>
-            <div className="muted" style={{ fontSize: 12.5, minHeight: 50 }}>{s.description}</div>
-            <div style={{ fontSize: 12.5 }}>
-              <div><span className="muted">Porucha:</span> <code>{s.kind}</code> · {s.duration}</div>
-              <div><span className="muted">Alert:</span> <code style={{ wordBreak: "break-all" }}>{s.expected_alert}</code></div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className={`pill ${s.expected_result === "pass" ? "pass" : "violet"}`}>
-                {s.expected_result === "pass" ? <BellRing /> : <ShieldAlert />}
-                {s.expected_result === "pass" ? "Alert má přijít" : "Ukáže slepé místo"}
+            <div className="row-title">
+              <span className={`tag ${s.expected_result === "pass" ? "ok" : "fail"}`}>
+                {s.expected_result === "pass" ? <BellRing size={13} /> : <ShieldAlert size={13} />}
+                {s.expected_result === "pass" ? "Alert má přijít" : "Slepé místo"}
               </span>
-              <button className="btn" style={{ marginLeft: "auto", height: 32, padding: "0 10px" }} disabled={busy} onClick={() => start(s)}>
+              <span className="faint">{s.duration}</span>
+              <button className="btn btn-sm" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => start(s)}>
                 <Play /> Spustit
               </button>
             </div>
@@ -203,25 +197,7 @@ export default function Chaos() {
         {!scenarios && !scnError ? <div className="empty"><Loader2 className="spin" /></div> : null}
       </div>
 
-      <div className="grid-2" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 1fr)" }}>
-        {run ? <RunDetail run={run} /> : <div className="card empty"><Flame /><div>Zatím žádný běh. Vyberte scénář a spusťte poruchu.</div></div>}
-        <div className="card" style={{ alignSelf: "start" }}>
-          <div className="card-head"><h2>Historie</h2></div>
-          <ul className="list">
-            {(runs || []).map((r) => (
-              <li key={r.id} className={`list-item clickable ${r.id === selectedId ? "selected" : ""}`} onClick={() => setSelectedId(r.id)}>
-                <div className="grow">
-                  <div className="title" style={{ fontSize: 13 }}>{r.scenario || "…"} · {fmtTime(r.started_at)}</div>
-                  <div className="meta">{r.status === "running" ? "běží" : r.matches_expectation ? "odpovídá očekávání" : r.status === "error" ? "chyba" : "neodpovídá očekávání"}</div>
-                </div>
-                {r.status === "running" ? <span className="pill running"><Loader2 className="spin" /></span>
-                  : <span className={`pill ${r.result_status || "error"}`}>{r.result_status === "pass" ? "OK" : r.result_status === "fail" ? "Slepé místo" : "Chyba"}</span>}
-              </li>
-            ))}
-            {runs && !runs.length ? <li className="empty">Žádné běhy.</li> : null}
-          </ul>
-        </div>
-      </div>
+      {run ? <RunDetail run={run} /> : <div className="card empty"><Flame /><div>Zatím žádný běh.</div></div>}
     </>
   );
 }

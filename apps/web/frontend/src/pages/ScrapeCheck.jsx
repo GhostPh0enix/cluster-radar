@@ -1,84 +1,65 @@
 import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ListChecks, Loader2, Minus, Play, ScanSearch, Sparkles, XCircle,
-} from "lucide-react";
+import { AlertTriangle, Bot, ChevronDown, ChevronRight, ListChecks, Loader2, Play, ScanSearch } from "lucide-react";
 
 import { api, pollUntilDone, useApi } from "../api.js";
-import { STATUS, fmtTime } from "../format.js";
+import { Kpi, PageHead, RunPicker, StatusIcon, runSummary } from "../ui.jsx";
 
 // Spec 30: kontroly v pevném pořadí.
 const SC = [
-  { id: "service_exists", short: "SC1", label: "Service existuje" },
-  { id: "endpoints_ready", short: "SC2", label: "Service má ready endpointy" },
-  { id: "scrape_config_present", short: "SC3", label: "Existuje ServiceMonitor / PodMonitor" },
-  { id: "scrape_port_match", short: "SC4", label: "Port monitoru existuje v Service" },
-  { id: "selected_by_prometheus", short: "SC5", label: "Prometheus monitor vybírá" },
-  { id: "target_active", short: "SC6", label: "Target je v Prometheu" },
-  { id: "target_healthy", short: "SC7", label: "Target je up" },
-  { id: "series_present", short: "SC8", label: "Chodí data (série)" },
+  { id: "service_exists", short: "Service", label: "Service existuje" },
+  { id: "endpoints_ready", short: "Endpointy", label: "Service má ready endpointy" },
+  { id: "scrape_config_present", short: "Monitor", label: "Existuje ServiceMonitor / PodMonitor" },
+  { id: "scrape_port_match", short: "Port", label: "Port monitoru existuje v Service" },
+  { id: "selected_by_prometheus", short: "Výběr", label: "Prometheus monitor vybírá" },
+  { id: "target_active", short: "Target", label: "Target je v Prometheu" },
+  { id: "target_healthy", short: "Up", label: "Target je up" },
+  { id: "series_present", short: "Data", label: "Chodí data (série)" },
 ];
-const SC_LABEL = Object.fromEntries(SC.map((c) => [c.id, `${c.short} ${c.label}`]));
-const STATE = { pass: "Sbírá se", warn: "Varování", fail: "Nesbírá se", error: "Nešlo ověřit" };
-const ICON = { pass: CheckCircle2, warn: AlertTriangle, fail: XCircle, error: XCircle, skip: Minus };
-const SCENARIO_LIST = ["# Scénáře S00–S10 (namespace/service)",
-  ...Array.from({ length: 11 }, (_, i) => `scn-${String(i).padStart(2, "0")}/podinfo`)].join("\n");
-
-function CheckIcon({ status }) {
-  const Icon = ICON[status] || Minus;
-  return <span className={`check-icon ${status || "skip"}`} title={STATUS[status] || "–"}><Icon /></span>;
-}
-
-function Kpi({ label, value, icon: Icon, cls = "", hint }) {
-  return (
-    <div className="card card-pad">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div className="muted" style={{ fontWeight: 600 }}>{label}</div>
-        <div className={`kpi-icon ${cls}`}><Icon /></div>
-      </div>
-      <div className="big" style={{ marginTop: 6 }}>{value}</div>
-      {hint ? <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>{hint}</div> : null}
-    </div>
-  );
-}
+// Popis problému, když kontrola neprojde (první červená = příčina).
+const SC_PROBLEM = {
+  service_exists: "Service neexistuje",
+  endpoints_ready: "Service nemá endpointy",
+  scrape_config_present: "Chybí ServiceMonitor",
+  scrape_port_match: "Port monitoru nesedí",
+  selected_by_prometheus: "Prometheus monitor nevybírá",
+  target_active: "Target v Prometheu chybí",
+  target_healthy: "Target je down",
+  series_present: "Nechodí data",
+};
+const SCENARIO_LIST = Array.from({ length: 11 }, (_, i) => `scn-${String(i).padStart(2, "0")}/podinfo`).join("\n");
 
 function ServiceRows({ s, open, onToggle, onAsk }) {
   return (
     <Fragment>
-      <tr className="clickable" onClick={onToggle}>
+      <tr className={`clickable row-${s.status}`} onClick={onToggle}>
         <td>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            {open ? <ChevronDown size={16} className="muted" /> : <ChevronRight size={16} className="muted" />}
-            <div>
-              <div className="host">{s.service}</div>
-              <div className="muted" style={{ fontSize: 12.5 }}>{s.namespace}</div>
-            </div>
+          <div className="row-title">
+            {open ? <ChevronDown size={16} className="faint" /> : <ChevronRight size={16} className="faint" />}
+            <StatusIcon status={s.status} />
+            <span className="nowrap"><span className="faint">{s.namespace}/</span><span className="host">{s.service}</span></span>
           </div>
         </td>
-        <td><span className={`pill ${s.status}`} style={{ whiteSpace: "nowrap" }}>{STATE[s.status] || STATUS[s.status]}</span></td>
-        {SC.map((c) => <td className="center" key={c.id}><CheckIcon status={s.checks?.[c.id]} /></td>)}
-        <td style={{ minWidth: 300 }}>
-          {s.first_problem ? <div style={{ fontWeight: 600, color: "var(--ink-strong)" }}>{SC_LABEL[s.first_problem]}</div> : null}
-          <div className="muted" style={{ fontSize: 12.5 }}>{s.message}</div>
-        </td>
-        <td onClick={(e) => e.stopPropagation()}>
+        {SC.map((c) => <td className="center" key={c.id}><StatusIcon status={s.checks?.[c.id]} title={c.label} /></td>)}
+        <td className="problem">{s.first_problem ? SC_PROBLEM[s.first_problem] : null}</td>
+        <td onClick={(e) => e.stopPropagation()} className="num">
           {s.status !== "pass" ? (
-            <button className="btn" style={{ height: 32, padding: "0 10px" }} onClick={() => onAsk(s)} title="Najít příčinu agentem">
-              <Sparkles /> Proč?
+            <button className="btn btn-sm" onClick={() => onAsk(s)} title="Zjistit příčinu agentem">
+              <Bot /> Proč?
             </button>
           ) : null}
         </td>
       </tr>
       {open ? (
         <tr className="detail-row">
-          <td colSpan={12}>
+          <td colSpan={SC.length + 3}>
             {(s.findings || []).map((f) => (
               <div className="finding" key={f.check}>
-                <div><span className={`pill ${f.status}`}>{SC.find((c) => c.id === f.check)?.short || f.check}</span></div>
+                <div><StatusIcon status={f.status} /> <b>{SC.find((c) => c.id === f.check)?.short || f.check}</b></div>
                 <div>
-                  <div style={{ color: "var(--ink-strong)", fontWeight: 500 }}>{f.message}</div>
+                  <div>{f.message}</div>
                   {(f.evidence || []).map((e, i) => (
-                    <div key={i} className="mono muted" style={{ marginTop: 3 }}>[{e.source}] {e.query} → {e.result}</div>
+                    <div key={i} className="mono faint" style={{ marginTop: 3 }}>[{e.source}] {e.query} → {e.result}</div>
                   ))}
                 </div>
               </div>
@@ -96,6 +77,7 @@ export default function ScrapeCheck() {
   const { data: runs, reload: reloadRuns } = useApi("/runs?module=scrape-check");
   const { data: status } = useApi("/status");
   const [text, setText] = useState(SCENARIO_LIST);
+  const [editing, setEditing] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -120,6 +102,7 @@ export default function ScrapeCheck() {
       const finished = await pollUntilDone(`/runs/${id}`);
       setSelectedId(id);
       setRun(finished);
+      setEditing(false);
       if (finished.error) setError(finished.error);
       reloadRuns();
     } catch (e) {
@@ -134,88 +117,56 @@ export default function ScrapeCheck() {
   const services = run?.result?.services || [];
   const count = (st) => services.filter((s) => st.includes(s.status)).length;
   const lines = text.split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).length;
+  const noVerify = count(["error"]);
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Modul 2 · bez AI</div>
-          <h1>Kontrola sběru metrik</h1>
-          <p className="lead">
-            Seznam služeb, ze kterých mají chodit metriky, porovná se skutečným stavem v Prometheu. Ukáže i služby,
-            které v Prometheu úplně chybí.
-          </p>
-        </div>
-      </div>
+      <PageHead
+        title="Sběr metrik"
+        info="Porovná seznam služeb, ze kterých mají chodit metriky, se skutečným stavem v Prometheu. Kontroly jdou zleva doprava (Service → … → data), první červená je příčina. „Proč?“ pošle službu AI agentovi. Bez AI."
+      >
+        <button className={`btn ${editing ? "on" : ""}`} onClick={() => setEditing(!editing)}>
+          <ListChecks /> Služby ({lines})
+        </button>
+        <RunPicker runs={runs} selectedId={selectedId} onSelect={setSelectedId} describe={runSummary} />
+        <button className="btn btn-primary" onClick={start} disabled={busy || !lines}>
+          {busy ? <Loader2 className="spin" /> : <Play />} {busy ? "Kontroluji…" : "Zkontrolovat"}
+        </button>
+      </PageHead>
 
       {status && status.scrape_check === false ? (
-        <div className="banner warn">
-          <AlertTriangle />
-          <span className="grow">Porovnávač scrape-check zatím není nasazený (spec 30). Kontrola skončí chybou u každé služby.</span>
-        </div>
+        <div className="banner warn"><AlertTriangle /><span className="grow">scrape-check není dostupný.</span></div>
       ) : null}
       {error ? <div className="banner warn"><AlertTriangle /><span className="grow">{error}</span></div> : null}
 
-      <div className="grid-2" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 1fr)", marginBottom: 16 }}>
-        <div className="card card-pad stack" style={{ gap: 12 }}>
-          <div className="field">
-            <label htmlFor="svc">Očekávané služby</label>
-            <textarea id="svc" className="textarea mono" style={{ minHeight: 150 }} value={text} onChange={(e) => setText(e.target.value)} />
-            <span className="hint">Na řádek <code>namespace/service</code>, nebo CSV <code>namespace,service</code>. Řádky s # se přeskočí. Nejvýš 50 služeb.</span>
-          </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      {editing ? (
+        <div className="card card-pad stack" style={{ gap: 10, marginBottom: 16 }}>
+          <textarea
+            className="textarea mono" style={{ minHeight: 150 }} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="namespace/service (na řádek, nebo CSV namespace,service; max 50)" aria-label="Služby"
+          />
+          <div className="chips">
             <button className="chip" onClick={() => setText(SCENARIO_LIST)}>Scénáře S00–S10</button>
             <button className="chip" onClick={() => setText("")}>Vymazat</button>
-            <span className="muted" style={{ fontSize: 12.5 }}>{lines} služeb</span>
-            <button className="btn btn-primary" style={{ marginLeft: "auto" }} onClick={start} disabled={busy || !lines}>
-              {busy ? <Loader2 className="spin" /> : <Play />} {busy ? "Kontroluji…" : "Zkontrolovat"}
-            </button>
           </div>
         </div>
-        <div className="card">
-          <div className="card-head"><h2>Historie</h2></div>
-          <ul className="list">
-            {(runs || []).slice(0, 8).map((r) => {
-              const s = r.summary || {};
-              return (
-                <li key={r.id} className={`list-item clickable ${r.id === selectedId ? "selected" : ""}`}
-                    onClick={() => r.status !== "running" && setSelectedId(r.id)}>
-                  <div className="grow">
-                    <div className="title" style={{ fontSize: 13 }}>{fmtTime(r.started_at)}</div>
-                    <div className="meta">{(s.pass || 0) + (s.warn || 0) + (s.fail || 0) + (s.error || 0)} služeb</div>
-                  </div>
-                  {r.status === "running" ? <span className="pill running"><Loader2 className="spin" /></span>
-                    : r.status === "error" ? <span className="pill error">Chyba</span>
-                      : s.fail || s.error ? <span className="pill fail">{(s.fail || 0) + (s.error || 0)}</span>
-                        : <span className="pill pass">OK</span>}
-                </li>
-              );
-            })}
-            {runs && !runs.length ? <li className="empty">Žádné kontroly.</li> : null}
-          </ul>
-        </div>
-      </div>
+      ) : null}
 
-      <div className="grid-4" style={{ marginBottom: 16 }}>
-        <Kpi label="Služby" value={services.length} icon={ListChecks} cls="info" hint={run ? `Kontrola ${fmtTime(run.started_at)}` : "–"} />
-        <Kpi label="Metriky se sbírají" value={count(["pass"])} icon={CheckCircle2} hint="SC1–SC8 prošly" />
-        <Kpi label="Slepá místa" value={count(["fail", "warn"])} icon={XCircle} cls="fail" hint="Data chybí nebo nechodí" />
-        <Kpi label="Nešlo ověřit" value={count(["error"])} icon={AlertTriangle} cls="warn" hint="Chyba porovnávače" />
+      <div className="kpis">
+        <Kpi label="Sbírá se" value={count(["pass"])} />
+        <Kpi label="Nesbírá se" value={count(["fail", "warn"])} tone="fail" />
+        {noVerify ? <Kpi label="Nešlo ověřit" value={noVerify} tone="warn" /> : null}
       </div>
 
       <div className="card" style={{ overflow: "hidden" }}>
-        <div className="card-head">
-          <h2>Výsledek</h2>
-          <span className="sub">Klikněte na řádek pro důkazy. „Proč?“ pošle službu agentovi.</span>
-        </div>
         {services.length ? (
           <div style={{ overflowX: "auto" }}>
             <table className="table">
               <thead>
                 <tr>
-                  <th>Služba</th><th>Stav</th>
+                  <th>Služba</th>
                   {SC.map((c) => <th className="center" key={c.id} title={c.label}>{c.short}</th>)}
-                  <th>První problém</th><th />
+                  <th>Příčina</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -230,7 +181,7 @@ export default function ScrapeCheck() {
             </table>
           </div>
         ) : (
-          <div className="empty"><ScanSearch /><div>{runs ? "Zadejte služby a spusťte kontrolu." : "Načítám…"}</div></div>
+          <div className="empty"><ScanSearch /><div>{runs ? "Zatím bez kontroly." : "Načítám…"}</div></div>
         )}
       </div>
     </>

@@ -1,103 +1,83 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Bot, ChevronDown, ChevronRight, Lightbulb, Loader2, Search, Send } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Lightbulb, Loader2, Lock, Plus, Send } from "lucide-react";
 
 import { api, pollUntilDone, useApi } from "../api.js";
 import { CONFIDENCE, ago, fmtTime, rootCauseLabel } from "../format.js";
+import { PageHead, StatusIcon } from "../ui.jsx";
+import MeasurePanel from "./MeasurePanel.jsx";
 
 const EXAMPLES = [
-  "Ze služby podinfo v namespace scn-07 nechodí metriky. Proč?",
-  "Ze služby podinfo v namespace scn-10 nechodí metriky. Proč?",
-  "Prometheus nevidí target podinfo v namespace scn-04. Najdi příčinu.",
+  { label: "scn-07", q: "Ze služby podinfo v namespace scn-07 nechodí metriky. Proč?" },
+  { label: "scn-10", q: "Ze služby podinfo v namespace scn-10 nechodí metriky. Proč?" },
+  { label: "scn-04", q: "Prometheus nevidí target podinfo v namespace scn-04. Najdi příčinu." },
 ];
+const CONF_STATUS = { high: "pass", medium: "warn", low: "fail" };
 
 function Running({ inv }) {
   return (
-    <div className="card card-pad" style={{ display: "flex", gap: 18, alignItems: "center" }}>
+    <div className="card card-pad running-card">
       <div className="scan" />
       <div>
         <h2>Agent vyšetřuje…</h2>
-        <div className="muted" style={{ marginTop: 4 }}>„{inv.question}“</div>
-        <div className="muted" style={{ fontSize: 12.5, marginTop: 6 }}>
-          Prochází ServiceMonitory, targety v Prometheu, síťové toky v Hubble a politiky. Obvykle 15–40 s.
-        </div>
+        <div className="muted" style={{ marginTop: 4 }}>{inv.question}</div>
       </div>
     </div>
   );
 }
 
 function Result({ inv }) {
-  const [raw, setRaw] = useState(false);
+  const [more, setMore] = useState(false);
   if (inv.status === "error") {
-    return (
-      <div className="card card-pad">
-        <div className="banner warn" style={{ margin: 0 }}><AlertTriangle /><span className="grow">{inv.error}</span></div>
-      </div>
-    );
+    return <div className="banner warn"><AlertTriangle /><span className="grow">{inv.error}</span></div>;
   }
   const d = inv.diagnosis;
   return (
     <div className="card">
-      <div className="card-head" style={{ alignItems: "flex-start" }}>
+      <div className="card-body stack" style={{ paddingTop: 18 }}>
         <div>
-          <div className="eyebrow">Diagnóza</div>
-          <div className="root-cause" style={{ marginTop: 4 }}>{rootCauseLabel(d?.root_cause || "unknown")}</div>
-          <div className="muted" style={{ marginTop: 4 }}>„{inv.question}“</div>
+          <div className="muted">{inv.question}</div>
+          <div className="root-cause">{rootCauseLabel(d?.root_cause || "unknown")}</div>
+          <div className="chips" style={{ marginTop: 8 }}>
+            {d?.confidence ? <span className={`pill ${d.confidence}`}>{CONFIDENCE[d.confidence]}</span> : null}
+            <span className="pill">{inv.tool_calls ?? "?"} kroků · {inv.duration_s ?? "?"} s</span>
+          </div>
         </div>
-        <div className="chips" style={{ justifyContent: "flex-end" }}>
-          {d?.confidence ? <span className={`pill ${d.confidence}`}>{CONFIDENCE[d.confidence]}</span> : null}
-          {d?.service ? <span className="pill">{d.service.namespace}/{d.service.name}</span> : null}
-        </div>
-      </div>
-      <div className="card-body stack">
-        {d?.summary ? <div style={{ fontSize: 15, color: "var(--ink-strong)" }}>{d.summary}</div> : null}
-        {d?.recommendation ? (
-          <div className="reco"><Lightbulb /><div><b>Doporučení:</b> {d.recommendation}</div></div>
-        ) : null}
+
+        {d?.summary ? <div className="summary">{d.summary}</div> : null}
+        {d?.recommendation ? <div className="reco"><Lightbulb /><div>{d.recommendation}</div></div> : null}
 
         {d?.steps?.length ? (
-          <div>
-            <h2 style={{ fontSize: 14, marginBottom: 8 }}>Postup agenta</h2>
-            <ol className="timeline">
-              {d.steps.map((s, i) => (
-                <li key={i}>
-                  <span className="n">{s.n || i + 1}</span>
-                  <div>
-                    <code className="pill brand" style={{ height: 22 }}>{s.tool}</code>
-                    {s.observation ? <div style={{ marginTop: 4 }}>{s.observation}</div> : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : null}
-
-        {d?.evidence?.length ? (
-          <div>
-            <h2 style={{ fontSize: 14, marginBottom: 8 }}>Důkazy</h2>
-            {d.evidence.map((e, i) => (
-              <div key={i} className="mono muted" style={{ padding: "3px 0" }}>[{e.source}] {e.query} → {e.result}</div>
+          <ol className="timeline">
+            {d.steps.map((s, i) => (
+              <li key={i}>
+                <span className="n">{s.n || i + 1}</span>
+                <div><code className="tool">{s.tool}</code> {s.observation}</div>
+              </li>
             ))}
-          </div>
+          </ol>
         ) : null}
 
-        <div className="muted" style={{ fontSize: 12.5 }}>
-          {inv.model || "model ?"} · {inv.tool_calls ?? "?"} volání nástrojů · {inv.duration_s ?? "?"} s · {fmtTime(inv.finished_at)}
+        <div>
+          <button className="btn btn-ghost btn-sm" onClick={() => setMore(!more)}>
+            {more ? <ChevronDown /> : <ChevronRight />} Důkazy a celá odpověď
+          </button>
+          {more ? (
+            <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+              {(d?.evidence || []).map((e, i) => (
+                <div key={i} className="mono muted">[{e.source}] {e.query} → {e.result}</div>
+              ))}
+              {inv.answer ? <div className="answer mono">{inv.answer}</div> : null}
+              <div className="faint">{inv.model || "model ?"} · {fmtTime(inv.finished_at)}</div>
+            </div>
+          ) : null}
         </div>
-        {inv.answer ? (
-          <div>
-            <button className="btn btn-ghost" style={{ padding: 0, height: 28 }} onClick={() => setRaw(!raw)}>
-              {raw ? <ChevronDown /> : <ChevronRight />} Celá odpověď agenta
-            </button>
-            {raw ? <div className="answer mono">{inv.answer}</div> : null}
-          </div>
-        ) : null}
       </div>
     </div>
   );
 }
 
-export default function MetricsDoctor() {
+function Ask() {
   const [params, setParams] = useSearchParams();
   const { data: history, reload } = useApi("/investigations", 0);
   const [question, setQuestion] = useState(() => params.get("q") || "");
@@ -105,8 +85,15 @@ export default function MetricsDoctor() {
   const [error, setError] = useState(null);
   const selectedId = params.get("id");
 
+  // Bez výběru ukaž poslední vyšetřování (pokud uživatel nepřišel s otázkou).
   useEffect(() => {
-    if (!selectedId) { setCurrent(null); return; }
+    if (!selectedId && !params.get("q") && !params.get("new") && history?.length) {
+      setParams({ id: history[0].id }, { replace: true });
+    }
+  }, [history, selectedId, params, setParams]);
+
+  useEffect(() => {
+    if (!selectedId) { setCurrent(null); return undefined; }
     let alive = true;
     pollUntilDone(`/investigations/${selectedId}`, (inv) => alive && setCurrent(inv))
       .then(() => alive && reload())
@@ -131,76 +118,80 @@ export default function MetricsDoctor() {
   const busy = current?.status === "running";
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Modul 2 · AI agent</div>
-          <h1>Diagnostika metrik</h1>
-          <p className="lead">Popište, ze které služby nechodí metriky. Agent projde cluster krok po kroku a najde příčinu. V clusteru nic nemění.</p>
-        </div>
-      </div>
-
-      {error ? <div className="banner warn"><AlertTriangle /><span className="grow">{error}</span></div> : null}
-
-      <div className="grid-2">
-        <div className="stack">
-          <form className="card card-pad stack" style={{ gap: 12 }} onSubmit={submit}>
-            <div className="field">
-              <label htmlFor="q">Dotaz pro agenta</label>
-              <textarea
-                id="q"
-                className="textarea"
-                placeholder="Ze služby X v namespace Y nechodí metriky. Proč?"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(); }}
+    <div className="split">
+      <aside className="card history">
+        <button className="list-item clickable new-q" onClick={() => { setQuestion(""); setParams({ new: 1 }); }}>
+          <Plus size={16} /> Nový dotaz
+        </button>
+        <ul className="list">
+          {(history || []).map((h) => (
+            <li
+              key={h.id}
+              className={`list-item clickable ${String(h.id) === selectedId ? "selected" : ""}`}
+              onClick={() => setParams({ id: h.id })}
+            >
+              <StatusIcon
+                status={h.status === "running" ? "running" : h.status === "error" ? "error" : CONF_STATUS[h.diagnosis?.confidence] || "skip"}
+                title={h.diagnosis ? CONFIDENCE[h.diagnosis.confidence] : undefined}
               />
-            </div>
-            <div className="chips">
-              {EXAMPLES.map((ex) => (
-                <button type="button" className="chip" key={ex} onClick={() => setQuestion(ex)}>{ex.split(".")[0]}</button>
-              ))}
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="muted" style={{ fontSize: 12.5 }}>Ctrl + Enter odešle</span>
-              <button className="btn btn-primary" type="submit" disabled={busy || question.trim().length < 5}>
-                {busy ? <Loader2 className="spin" /> : <Send />} Vyšetřit
-              </button>
-            </div>
-          </form>
+              <div className="grow">
+                <div className="title">{h.status === "done" ? rootCauseLabel(h.diagnosis?.root_cause) : h.question}</div>
+                <div className="meta">{h.question.match(/scn-[\w-]+/)?.[0] || ""} · {ago(h.created_at)}</div>
+              </div>
+            </li>
+          ))}
+          {history && !history.length ? <li className="empty">Zatím žádné dotazy.</li> : null}
+        </ul>
+      </aside>
 
-          {current ? (current.status === "running" ? <Running inv={current} /> : <Result inv={current} />) : (
-            <div className="card empty">
-              <Bot />
-              <div>Zeptejte se agenta nebo vyberte vyšetřování z historie.</div>
-            </div>
-          )}
-        </div>
-
-        <div className="card" style={{ alignSelf: "start" }}>
-          <div className="card-head"><h2>Historie dotazů</h2><Search size={16} className="muted" /></div>
-          <ul className="list">
-            {(history || []).map((h) => (
-              <li
-                key={h.id}
-                className={`list-item clickable ${h.id === selectedId ? "selected" : ""}`}
-                onClick={() => setParams({ id: h.id })}
-              >
-                <div className="grow">
-                  <div className="title" style={{ fontSize: 13 }}>{h.question}</div>
-                  <div className="meta">{ago(h.created_at)}</div>
-                </div>
-                {h.status === "running" ? <span className="pill running"><Loader2 className="spin" /></span>
-                  : h.status === "error" ? <span className="pill error">Chyba</span>
-                    : <span className={`pill ${h.diagnosis?.confidence || ""}`} title={rootCauseLabel(h.diagnosis?.root_cause)}>
-                        {h.diagnosis?.root_cause || "unknown"}
-                      </span>}
-              </li>
+      <div className="stack">
+        {error ? <div className="banner warn" style={{ margin: 0 }}><AlertTriangle /><span className="grow">{error}</span></div> : null}
+        <form className="ask" onSubmit={submit}>
+          <textarea
+            className="textarea"
+            rows={2}
+            placeholder="Ze služby X v namespace Y nechodí metriky. Proč?"
+            aria-label="Dotaz pro agenta"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(); }}
+          />
+          <button className="btn btn-primary" type="submit" disabled={busy || question.trim().length < 5} title="Ctrl + Enter">
+            {busy ? <Loader2 className="spin" /> : <Send />} Vyšetřit
+          </button>
+        </form>
+        {!question ? (
+          <div className="chips">
+            <span className="faint">Zkusit:</span>
+            {EXAMPLES.map((ex) => (
+              <button type="button" className="chip" key={ex.label} onClick={() => setQuestion(ex.q)}>{ex.label}</button>
             ))}
-            {history && !history.length ? <li className="empty">Zatím žádné dotazy.</li> : null}
-          </ul>
-        </div>
+          </div>
+        ) : null}
+
+        {current ? (current.status === "running" ? <Running inv={current} /> : <Result inv={current} />) : null}
       </div>
+    </div>
+  );
+}
+
+export default function MetricsDoctor() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "mereni" ? "measure" : "ask";
+
+  return (
+    <>
+      <PageHead
+        title="Agent"
+        info="AI agent (Kagent) dostane popis problému se sběrem metrik, sám projde ServiceMonitory, targety v Prometheu, síťové toky v Hubble a politiky a vrátí příčinu s důkazy. Má jen práva ke čtení. Měření pošle agentovi otázky z testovacích scénářů a porovná odpovědi se správnou příčinou."
+      >
+        <span className="pill" title="Agent v clusteru nic nemění"><Lock /> jen čtení</span>
+        <div className="segmented">
+          <button className={tab === "ask" ? "on" : ""} onClick={() => setParams({})}>Dotaz</button>
+          <button className={tab === "measure" ? "on" : ""} onClick={() => setParams({ tab: "mereni" })}>Měření</button>
+        </div>
+      </PageHead>
+      {tab === "measure" ? <MeasurePanel /> : <Ask />}
     </>
   );
 }

@@ -1,33 +1,21 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, ChevronRight, Flame, FlaskConical, Home, Moon, ScanSearch, Settings, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { Bot, Flame, FlaskConical, LayoutGrid, Moon, ScanSearch, Settings, ShieldCheck, Sun } from "lucide-react";
 import { useState } from "react";
 
 import { useApi } from "./api.js";
 
-// Navigace: sekce jako v designu (Přehled / Moduly), nastavení dole.
 const NAV = [
-  { section: "Přehled", items: [{ to: "/", label: "Domů", icon: Home, end: true }] },
   {
-    section: "Moduly",
     items: [
+      { to: "/", label: "Přehled", icon: LayoutGrid, end: true },
       { to: "/moduly/certifikaty", label: "Certifikáty", icon: ShieldCheck, badge: "cert" },
-      { to: "/moduly/sber-metrik", label: "Sběr metrik", icon: ScanSearch },
-      { to: "/moduly/diagnostika-metrik", label: "Diagnostika (AI agent)", icon: Activity, badge: "agent" },
-      { to: "/moduly/rizena-porucha", label: "Řízená porucha", icon: Flame },
+      { to: "/moduly/sber-metrik", label: "Metriky", icon: ScanSearch },
+      { to: "/moduly/diagnostika-metrik", label: "Agent", icon: Bot, badge: "agent" },
+      { to: "/moduly/rizena-porucha", label: "Porucha", icon: Flame },
     ],
   },
-  { section: "Testování", items: [{ to: "/scenare", label: "Testovací scénáře", icon: FlaskConical }] },
+  { section: "Testování", items: [{ to: "/scenare", label: "Scénáře", icon: FlaskConical }] },
 ];
-
-const CRUMBS = {
-  "/": [],
-  "/moduly/certifikaty": ["Moduly", "Certifikáty"],
-  "/moduly/sber-metrik": ["Moduly", "Kontrola sběru metrik"],
-  "/moduly/diagnostika-metrik": ["Moduly", "Diagnostika metrik"],
-  "/moduly/rizena-porucha": ["Moduly", "Řízená porucha"],
-  "/scenare": ["Testování", "Testovací scénáře"],
-  "/nastaveni": ["Nastavení"],
-};
 
 function useTheme() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || "dark");
@@ -41,8 +29,6 @@ function useTheme() {
 }
 
 export default function Layout() {
-  const location = useLocation();
-  const navigate = useNavigate();
   const [theme, toggleTheme] = useTheme();
   const { data: overview } = useApi("/overview", 15000);
   const { data: status } = useApi("/status", 30000);
@@ -55,30 +41,21 @@ export default function Layout() {
         : null,
     agent: overview?.investigations?.running ? { n: overview.investigations.running, cls: "brand" } : null,
   };
-  const crumbs = CRUMBS[location.pathname] || [];
-  const online = status && status.cert_check && status.agent;
+  const down = status ? ["cert_check", "agent", "scrape_check", "chaos_check"].filter((k) => status[k] === false) : [];
+  const clusterTitle = !status ? "Zjišťuji stav…" : down.length ? `Nedostupné: ${down.join(", ")}` : "Všechny moduly dostupné";
 
   return (
     <div className="app">
       <aside className="sidebar">
         <Link to="/" className="brand">
           <img src="/logo.svg" alt="" />
-          <div>
-            <div className="brand-name">Cluster <span>Radar</span></div>
-            <div className="brand-sub">Diagnostika Kubernetes clusteru</div>
-          </div>
+          <span className="brand-name">Cluster <span>Radar</span></span>
         </Link>
 
-        <div className="sidebar-cta">
-          <button className="btn btn-primary btn-block" onClick={() => navigate("/moduly/diagnostika-metrik")}>
-            <Sparkles /> Zeptat se agenta
-          </button>
-        </div>
-
         <nav className="nav">
-          {NAV.map((group) => (
-            <div className="nav-section" key={group.section}>
-              <div className="nav-label">{group.section}</div>
+          {NAV.map((group, gi) => (
+            <div className="nav-section" key={gi}>
+              {group.section ? <div className="nav-label">{group.section}</div> : null}
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const badge = item.badge && badges[item.badge];
@@ -94,48 +71,25 @@ export default function Layout() {
         </nav>
 
         <div className="sidebar-foot">
-          <div className="cluster-card">
-            <div className="row">
-              <b>Cluster brno1</b>
-              <span className={`dot ${status ? (online ? "ok" : "warn") : ""}`} />
-            </div>
-            <small>
-              {status?.demo ? "Ukázková data (demo)" : status ? (online ? "Moduly dostupné" : "Některý modul nedostupný") : "Zjišťuji stav…"}
-            </small>
+          <div className="cluster-line" title={clusterTitle}>
+            <span className={`dot ${status ? (down.length ? "warn" : "ok") : ""}`} />
+            <b>brno1</b>
+            {status?.demo ? <span className="faint">demo</span> : null}
           </div>
-          <NavLink to="/nastaveni" className="nav-item">
-            <Settings /> Nastavení
-          </NavLink>
-        </div>
-      </aside>
-
-      <div className="main">
-        <header className="topbar">
-          <nav className="crumbs" aria-label="Drobečková navigace">
-            <Link to="/" className={crumbs.length ? "" : "current"} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <Home /> Domů
-            </Link>
-            {crumbs.map((c, i) => (
-              <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <ChevronRight className="sep" />
-                <span className={i === crumbs.length - 1 ? "current" : ""}>{c}</span>
-              </span>
-            ))}
-          </nav>
-          <div className="topbar-right">
-            {overview?.demo ? <span className="pill violet">Demo data</span> : null}
+          <div className="foot-row">
+            <NavLink to="/nastaveni" className="nav-item grow">
+              <Settings /> Nastavení
+            </NavLink>
             <button className="icon-btn" onClick={toggleTheme} title={theme === "dark" ? "Světlý motiv" : "Tmavý motiv"}>
               {theme === "dark" ? <Sun /> : <Moon />}
             </button>
-            <Link className="icon-btn" to="/nastaveni" title="Nastavení">
-              <Settings />
-            </Link>
           </div>
-        </header>
-        <main className="content">
-          <Outlet />
-        </main>
-      </div>
+        </div>
+      </aside>
+
+      <main className="content">
+        <Outlet />
+      </main>
     </div>
   );
 }

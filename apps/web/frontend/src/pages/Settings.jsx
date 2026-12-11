@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, Info, KeyRound, Link2, Loader2, Moon, Sun } from "lucide-react";
+import { Check, KeyRound, Link2, Loader2, Moon, Sun } from "lucide-react";
 
 import { api, useApi } from "../api.js";
+import { PageHead } from "../ui.jsx";
 
 const MODEL_NOTES = {
   "claude-haiku-5-5": "Rychlý a levný (~0,01 USD na dotaz). Na ladění a běžné dotazy.",
@@ -40,16 +41,11 @@ export default function Settings() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Aplikace</div>
-          <h1>Nastavení</h1>
-          <p className="lead">Model agenta, pravidelné kontroly a vzhled.</p>
-        </div>
+      <PageHead title="Nastavení">
         <button className="btn btn-primary" onClick={save} disabled={saving}>
           {saving ? <Loader2 className="spin" /> : <Check />} {saved ? "Uloženo" : "Uložit"}
         </button>
-      </div>
+      </PageHead>
 
       <div className="grid-2">
         <div className="stack">
@@ -70,12 +66,8 @@ export default function Settings() {
                   </span>
                 </button>
               ))}
-              <div className="banner info" style={{ margin: 0 }}>
-                <Info />
-                <span className="grow" style={{ fontSize: 12.5 }}>
-                  Zatím jen evidence. Agenta spravuje ArgoCD, skutečný model se mění v Gitu
-                  (<code>agent/agent.yaml</code>, <code>modelConfig</code>).
-                </span>
+              <div className="faint" title="Agenta spravuje ArgoCD">
+                Jen evidence, skutečný model se mění v Gitu (<code>agent/agent.yaml</code>).
               </div>
             </div>
           </div>
@@ -108,7 +100,7 @@ export default function Settings() {
                   value={values.expiry_warn_days}
                   onChange={(e) => set("expiry_warn_days", Number(e.target.value))}
                 />
-                <span className="hint">dní (spec 20: 21)</span>
+                <span className="hint">dní</span>
               </div>
             </div>
           </div>

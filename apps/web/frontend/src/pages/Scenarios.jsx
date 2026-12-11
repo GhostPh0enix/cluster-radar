@@ -1,81 +1,98 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Activity, CheckCircle2, Eye, EyeOff, FlaskConical, Gauge, Info, Lightbulb, Play, ShieldCheck } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-react";
 
-import { CHECKS, STATUS, rootCauseLabel } from "../format.js";
+import { CHECKS, rootCauseLabel } from "../format.js";
 import { CERT_SCENARIOS, METRIC_SCENARIOS } from "../scenarios.js";
-import MeasurePanel from "./MeasurePanel.jsx";
+import { PageHead, StatusIcon } from "../ui.jsx";
 
-function MetricCard({ s, reveal, onAsk }) {
+function MetricTable({ reveal, onAsk }) {
+  const [open, setOpen] = useState({});
   return (
-    <div className="card card-pad stack" style={{ gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span className="pill brand mono">{s.id}</span>
-        <h2 style={{ flex: 1 }}>{s.title}</h2>
-        <span className={`pill ${s.set === "test" ? "violet" : ""}`} title={s.set === "test" ? "Sada pro měření (spec 31)" : "Sada pro ladění"}>
-          {s.set}
-        </span>
-      </div>
-      <div className="muted" style={{ fontSize: 12.5 }}>Namespace <code>{s.ns}</code></div>
-      <div className="answer" style={{ whiteSpace: "normal", padding: "10px 12px" }}>„{s.question}“</div>
-      {reveal ? (
-        <>
-          <div><span className="muted">Porucha: </span>{s.broken}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span className="muted">Správná odpověď:</span>
-            <span className="pill pass"><CheckCircle2 /> {rootCauseLabel(s.rootCause)}</span>
-            <code className="faint">{s.rootCause}</code>
-          </div>
-          <div className="muted" style={{ fontSize: 12.5 }}>Stopy: {s.signals}</div>
-          <div className="reco"><Lightbulb /><div>{s.fix}</div></div>
-        </>
-      ) : (
-        <div className="muted" style={{ fontSize: 12.5 }}>Řešení je skryté. Nejdřív se zeptejte agenta.</div>
-      )}
-      <div>
-        <button className="btn" onClick={() => onAsk(s.question)}><Play /> Zeptat se agenta</button>
-      </div>
-    </div>
+    <table className="table">
+      <thead>
+        <tr>
+          <th>ID</th><th>Porucha</th><th>Sada</th>
+          {reveal ? <th>Správná odpověď</th> : null}
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {METRIC_SCENARIOS.map((s) => (
+          <Fragment key={s.id}>
+            <tr className={reveal ? "clickable" : ""} onClick={() => reveal && setOpen((o) => ({ ...o, [s.id]: !o[s.id] }))}>
+              <td className="mono">
+                <div className="row-title">
+                  {reveal ? (open[s.id] ? <ChevronDown size={16} className="faint" /> : <ChevronRight size={16} className="faint" />) : null}
+                  {s.id}
+                </div>
+              </td>
+              <td><span className="host">{s.title}</span> <span className="faint mono">{s.ns}</span></td>
+              <td><span className={`tag ${s.set}`} title={s.set === "test" ? "Jen pro měření, agenta na ní neladíme" : "Pro ladění agenta"}>{s.set}</span></td>
+              {reveal ? <td>{rootCauseLabel(s.rootCause)}</td> : null}
+              <td className="num" onClick={(e) => e.stopPropagation()}>
+                <button className="btn btn-sm" onClick={() => onAsk(s.question)} title={s.question}><Bot /> Zeptat se</button>
+              </td>
+            </tr>
+            {reveal && open[s.id] ? (
+              <tr className="detail-row">
+                <td colSpan={5}>
+                  <div className="facts">
+                    <span className="muted">Co je rozbité</span><span>{s.broken}</span>
+                    <span className="muted">Stopy</span><span>{s.signals}</span>
+                    <span className="muted">Oprava</span><span>{s.fix}</span>
+                  </div>
+                </td>
+              </tr>
+            ) : null}
+          </Fragment>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function CertTable({ reveal }) {
+  const [open, setOpen] = useState({});
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Scénář</th>
-            <th>Host a zdroj</th>
-            {CHECKS.map((c) => <th className="center" key={c.id} title={c.label}>{c.short}</th>)}
-            <th>Výsledek</th>
-          </tr>
-        </thead>
-        <tbody>
-          {CERT_SCENARIOS.map((s) => (
-            <tr key={s.id}>
-              <td style={{ minWidth: 220 }}>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span className="pill brand mono">{s.id}</span>
-                  <b style={{ color: "var(--ink-strong)" }}>{s.title}</b>
+    <table className="table">
+      <thead>
+        <tr>
+          <th>ID</th><th>Porucha</th><th>Host</th>
+          {reveal ? CHECKS.map((c) => <th className="center" key={c.id} title={c.label}>{c.short}</th>) : null}
+          {reveal ? <th>Výsledek</th> : null}
+        </tr>
+      </thead>
+      <tbody>
+        {CERT_SCENARIOS.map((s) => (
+          <Fragment key={s.id}>
+            <tr className="clickable" onClick={() => setOpen((o) => ({ ...o, [s.id]: !o[s.id] }))}>
+              <td className="mono">
+                <div className="row-title">
+                  {open[s.id] ? <ChevronDown size={16} className="faint" /> : <ChevronRight size={16} className="faint" />}
+                  {s.id}
                 </div>
-                <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>{s.setup}</div>
               </td>
-              <td>
-                <div className="mono" style={{ color: "var(--ink-strong)", whiteSpace: "nowrap" }}>{s.host}</div>
-                <div className="muted" style={{ fontSize: 12.5 }}>{s.source}</div>
-              </td>
-              {CHECKS.map((c) => (
-                <td className="center" key={c.id}>
-                  {reveal ? <span className={`pill ${s.expect[c.id]}`} style={{ height: 22 }}>{s.expect[c.id]}</span> : <span className="faint">?</span>}
-                </td>
-              ))}
-              <td>{reveal ? <span className={`pill ${s.result}`}>{STATUS[s.result]}</span> : <span className="faint">?</span>}</td>
+              <td className="host">{s.title}</td>
+              <td className="mono muted">{s.host.split(".")[0]}</td>
+              {reveal ? CHECKS.map((c) => <td className="center" key={c.id}><StatusIcon status={s.expect[c.id]} title={c.label} /></td>) : null}
+              {reveal ? <td><StatusIcon status={s.result} /></td> : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            {open[s.id] ? (
+              <tr className="detail-row">
+                <td colSpan={reveal ? CHECKS.length + 4 : 3}>
+                  <div className="facts">
+                    <span className="muted">Nastavení</span><span>{s.setup}</span>
+                    <span className="muted">Host</span><span className="mono">{s.host}</span>
+                    <span className="muted">Zdroj</span><span>{s.source}</span>
+                  </div>
+                </td>
+              </tr>
+            ) : null}
+          </Fragment>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -83,61 +100,28 @@ export default function Scenarios() {
   const navigate = useNavigate();
   const [tab, setTab] = useState("metrics");
   const [reveal, setReveal] = useState(false);
-
   const ask = (q) => navigate(`/moduly/diagnostika-metrik?q=${encodeURIComponent(q)}`);
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Testování</div>
-          <h1>Testovací scénáře</h1>
-          <p className="lead">Záměrně rozbité služby v clusteru se známou příčinou. Na co se zeptat a co je správná odpověď.</p>
-        </div>
-        <button className="btn" onClick={() => setReveal(!reveal)}>
-          {reveal ? <EyeOff /> : <Eye />} {reveal ? "Skrýt řešení" : "Ukázat řešení"}
-        </button>
-      </div>
-
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
+      <PageHead
+        title="Scénáře"
+        info="Záměrně rozbité služby v clusteru se známou příčinou. Metriky: každý scénář je namespace scn-NN s aplikací podinfo a jednou poruchou. Sada test slouží jen k měření agenta (záložka Měření na stránce Agent). Certifikáty: hosty v namespace scn-cert, které najde kontrola certifikátů."
+      >
         <div className="segmented">
-          <button className={tab === "metrics" ? "on" : ""} onClick={() => setTab("metrics")}>
-            <Activity size={14} style={{ verticalAlign: -2 }} /> Sběr metrik ({METRIC_SCENARIOS.length})
-          </button>
-          <button className={tab === "certs" ? "on" : ""} onClick={() => setTab("certs")}>
-            <ShieldCheck size={14} style={{ verticalAlign: -2 }} /> Certifikáty ({CERT_SCENARIOS.length})
-          </button>
-          <button className={tab === "measure" ? "on" : ""} onClick={() => setTab("measure")}>
-            <Gauge size={14} style={{ verticalAlign: -2 }} /> Měření agenta
-          </button>
+          <button className={tab === "metrics" ? "on" : ""} onClick={() => setTab("metrics")}>Metriky ({METRIC_SCENARIOS.length})</button>
+          <button className={tab === "certs" ? "on" : ""} onClick={() => setTab("certs")}>Certifikáty ({CERT_SCENARIOS.length})</button>
         </div>
-        {tab === "certs" ? (
-          <button className="btn btn-primary" onClick={() => navigate("/moduly/certifikaty")}><Play /> Spustit kontrolu certifikátů</button>
-        ) : null}
-      </div>
+        <button className={`btn ${reveal ? "on" : ""}`} onClick={() => setReveal(!reveal)}>
+          {reveal ? <EyeOff /> : <Eye />} Řešení
+        </button>
+      </PageHead>
 
-      {tab === "measure" ? <MeasurePanel /> : tab === "metrics" ? (
-        <>
-          <div className="banner info">
-            <Info />
-            <span className="grow">
-              Každý scénář je vlastní namespace s aplikací podinfo a jednou poruchou. Sada <b>test</b> slouží k měření
-              (spec 31), agenta na ní neladíme.
-            </span>
-          </div>
-          <div className="grid-3">
-            {METRIC_SCENARIOS.map((s) => <MetricCard key={s.id} s={s} reveal={reveal} onAsk={ask} />)}
-          </div>
-        </>
-      ) : (
-        <div className="card" style={{ overflow: "hidden" }}>
-          <div className="card-head">
-            <h2><FlaskConical size={16} style={{ verticalAlign: -2 }} /> Namespace scn-cert</h2>
-            <span className="sub">Self-signed certifikáty mimo cert-manager, hosty přes sslip.io na IP ingress LB</span>
-          </div>
-          <CertTable reveal={reveal} />
+      <div className="card" style={{ overflow: "hidden" }}>
+        <div style={{ overflowX: "auto" }}>
+          {tab === "metrics" ? <MetricTable reveal={reveal} onAsk={ask} /> : <CertTable reveal={reveal} />}
         </div>
-      )}
+      </div>
     </>
   );
 }

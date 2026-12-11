@@ -9,9 +9,10 @@ Jeden image: FastAPI vrací API na `/api/*` a sestavený React frontend na `/`. 
 | `frontend/` | React 18 + Vite, bez UI knihovny. Tmavý motiv je výchozí, světlý jde přepnout. Ikony lucide-react. |
 | `Dockerfile` | Node build frontendu → Python image. CI image jmenuje `web`. |
 
-Design: rozložení (boční panel se sekcemi, horní lišta s drobečkovou navigací) podle Nafakturu, barvy, písmo DM Sans
-a zaoblení podle mockupu Wopro Sales (`docs/navrh/2026-11-20` v repu Sales App). Logo `frontend/public/logo.svg`:
-půlka radar, půlka kormidlo Kubernetes.
+Design: boční panel s moduly, bez horní lišty. Každá stránka má jen nadpis, akce vpravo a výsledek; vysvětlení je
+schované pod ikonou (i), detaily v rozbalovacích řádcích (progressive disclosure). Stav se ukazuje ikonou a barvou.
+Barvy, písmo DM Sans a zaoblení podle mockupu Wopro Sales. Logo `frontend/public/logo.svg`: vlevo půlka kormidla
+Kubernetes, vpravo půlka radaru.
 
 ## API
 
