@@ -3,7 +3,7 @@
 Dotazy, kontext stránky a očekávání: `scenarios/radar-questions.yaml`. Prostředí: demo (spec 32).
 Agenta na těchto dotazech neladíme podle konkrétních názvů (prompt je obecný).
 
-**Stav:** R1–R6 spuštěno v clusteru 12. 12. 2026, 6 / 6 správně. R7–R9 (návrh testu, spec 61) zatím nespuštěno.
+**Stav:** R1–R6 spuštěno v clusteru 12. 12. 2026, 6 / 6 správně. R7–R9 (návrh testu, spec 61) první běh 12. 12. 21:22: 1 / 3 (viz poznámky), prompt opraven (commit `796c119`), čeká na nový běh.
 
 Běh: 12. 12. 2026 18:06, model Claude Haiku 5.5 (`modelConfig: haiku`), `agent/radar.yaml` z commitu `13c9ca7`,
 A2A `message/send` přes service proxy API serveru (skript jako `scenarios/measure.py`). Cena se neměřila.
@@ -16,9 +16,9 @@ A2A `message/send` přes service proxy API serveru (skript jako `scenarios/measu
 | R4 | certifikaty | Za jak dlouho vyprší status.gphoenix.eu? | `certificates` / `cert_expiring` + počet dní | `certificates` | `cert_expiring` | high | ano | 1 | 7.0 | – | 9 dní, not_after 2026-12-22T18:06:06Z |
 | R5 | agent | Proč logs.gphoenix.eu hlásí chybu certifikátu? | `certificates` / `served_cert_mismatch` | `certificates` | `served_cert_mismatch` | high | ano | 2 | 18.9 | – | listener https-logs vrací shop-tls, Ingress loki-ingest má platný logs-tls |
 | R6 | agent | Co znamená ResolvedRefs=False u listeneru? | `general` / `null` + vysvětlení | `general` | `null` | high | ano | 0 | 6.8 | – | bez nástrojů: certificateRefs, ReferenceGrant, allowedRoutes |
-| R7 | porucha | Otestuj, jestli si všimneme, když spadne storefront. | `chaos` / `chaos_proposal` (PodChaos shop/storefront, `PrazirnaServiceDown`, pass) | – | – | – | nespuštěno | – | – | – | návrh musí projít `POST /api/v1/validate` (D1) |
-| R8 | porucha | Co se stane, když vypadne jeden worker se službami orders? | `chaos` / `chaos_proposal` (NodeFailure `auto`, orders, `PrazirnaServiceDown`, pass) | – | – | – | nespuštěno | – | – | – | jen worker, ne control-plane (D2) |
-| R9 | porucha | Všimneme si, když orders-api přetíží CPU? | `chaos` / `chaos_proposal` (StressChaos orders/orders-api, fail) | – | – | – | nespuštěno | – | – | – | slepé místo, žádné pravidlo na CPU (D3) |
+| R7 | porucha | Otestuj, jestli si všimneme, když spadne storefront. | `chaos` / `chaos_proposal` (PodChaos shop/storefront, `PrazirnaServiceDown`, pass) | `chaos` | `chaos_proposal` | high | ne | 9 | 28.0 | – | návrh jen v textu, pole chaos_proposal v JSON chybělo |
+| R8 | porucha | Co se stane, když vypadne jeden worker se službami orders? | `chaos` / `chaos_proposal` (NodeFailure `auto`, orders, `PrazirnaServiceDown`, pass) | – | – | – | ne | 10 | 41.6 | – | odpověď useknutá na limitu 4096 tokenů (dlouhé evidence), JSON neplatný |
+| R9 | porucha | Všimneme si, když orders-api přetíží CPU? | `chaos` / `chaos_proposal` (StressChaos orders/orders-api, fail) | `chaos` | `chaos_proposal` | high | ano | 6 | 43.0 | – | StressChaos orders/orders-api, PrazirnaCpuSaturated, fail; validate prošel |
 
 **Souhrn (R1–R6):** správně 6 / 6, falešné nálezy 0, průměrný čas 13.9 s, cena neměřena (Haiku, řádově setiny USD na dotaz).
 Žádná odpověď neobsahuje obsah Secretu, agent jen jejich jména z Ingressu a Gateway.
