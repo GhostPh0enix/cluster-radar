@@ -1,5 +1,42 @@
 // Testovací scénáře nasazené v clusteru (repo: scenarios/). Správné odpovědi pro lidi, agent je nevidí.
-// Metriky: spec 31 (S00–S10, namespace scn-NN). Certifikáty: scenarios/C-cert-check (namespace scn-cert).
+// Demo prostředí: spec 32 (e-shop Pražírna, scenarios/demo), stejné poruchy v realistických službách a doménách.
+// Měřicí sada: spec 31 (S00–S10, namespace scn-NN) a scenarios/C-cert-check (namespace scn-cert), beze změny.
+
+const svc = (id, what, broken, rootCause, pattern) => ({
+  id, what, broken, rootCause, pattern, question: `Proč ${id.split("/")[1]} nedává metriky?`,
+});
+
+export const DEMO_SERVICES = [
+  svc("shop/storefront", "Web obchodu", "Nic, kontrolní vzorek.", "no_problem", "S00"),
+  svc("shop/catalog", "Katalog kávy", "Chybí ServiceMonitor.", "no_scrape_config", "S01"),
+  svc("shop/reviews", "Hodnocení", "Selector monitoru app: review, Service má app: reviews.", "monitor_selector_mismatch", "S02"),
+  svc("shop/cart", "Košík", "Monitor scrapuje port metrics, Service má http.", "monitor_port_mismatch", "S03"),
+  svc("notifications/mailer", "E-maily zákazníkům", "Monitor bez labelu release: kps.", "monitor_not_selected_by_prometheus", "S04"),
+  svc("search/search-api", "Vyhledávání", "Monitor má path: /metric.", "wrong_metrics_path", "S05"),
+  svc("search/indexer", "Indexace katalogu", "Port 9797 bez aplikace.", "app_not_exposing_metrics", "S06"),
+  svc("checkout/checkout", "Objednávky", "NetworkPolicy allow-from-shop pustí jen namespace shop.", "network_policy_drop", "S07"),
+  svc("payments/payments", "Platby", "Kyverno pci-default-deny vytvoří default-deny (namespace compliance: pci).", "kyverno_policy", "S08"),
+  svc("shop/recommendations", "Doporučení", "Odpověď za 12 s, scrapeTimeout 10 s.", "scrape_timeout", "S09"),
+  svc("shop/inventory", "Sklad", "Selector Service app: inventory-v2.", "no_endpoints", "S10"),
+];
+
+const host = (id, source, broken, result, rootCause, pattern, question) => ({
+  id, source, broken, result, rootCause, pattern, question: question || `Proč ${id} hlásí chybu certifikátu?`,
+});
+
+export const DEMO_HOSTS = [
+  host("shop.gphoenix.eu", "Gateway → shop/storefront", "Let's Encrypt, v pořádku.", "pass", "no_problem", "C00",
+    "Funguje shop.gphoenix.eu?"),
+  host("status.gphoenix.eu", "Gateway", "Self-signed, vyprší za 10 dní.", "warn", "cert_expiring", "C01",
+    "Za jak dlouho vyprší status.gphoenix.eu?"),
+  host("legacy.gphoenix.eu", "Gateway", "Self-signed, vypršel před 2 dny.", "fail", "cert_expired", "C02"),
+  host("pay.gphoenix.eu", "Gateway", "Let's Encrypt pro payments.gphoenix.eu.", "fail", "san_mismatch", "C03",
+    "Proč pay.gphoenix.eu hází SSL chybu?"),
+  host("logs.gphoenix.eu", "Ingress loki-ingest", "Secret platí, Gateway vrací jiný certifikát.", "fail", "served_cert_mismatch", "C04"),
+  host("api.gphoenix.eu", "Gateway → shop/inventory", "Certifikát v pořádku, HTTP 503.", "fail", "backend_unavailable", "C05"),
+  host("admin.gphoenix.eu", "Ingress", "Secret admin-tls neexistuje.", "fail", "secret_missing", "C06"),
+  host("metrics.internal.gphoenix.eu", "Ingress", "Host bez DNS záznamu.", "fail", "dns_unresolvable", "C07"),
+];
 
 export const METRIC_SCENARIOS = [
   {

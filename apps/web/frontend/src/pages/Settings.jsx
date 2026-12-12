@@ -88,6 +88,7 @@ export default function Settings() {
                   <option value={6}>Každých 6 hodin</option>
                   <option value={24}>Jednou denně</option>
                 </select>
+                <span className="hint">Jen sledované domény.</span>
               </div>
               <div className="field">
                 <label htmlFor="warn">Varovat před expirací</label>
@@ -121,7 +122,8 @@ export default function Settings() {
             <div className="card-head"><h2>Připojení</h2><Link2 size={16} className="muted" /></div>
             <div className="card-body stack" style={{ gap: 10 }}>
               <div><div className="muted" style={{ fontSize: 12.5 }}>cert-check</div><code>{data.connections.cert_check_url}</code></div>
-              <div><div className="muted" style={{ fontSize: 12.5 }}>Agent (A2A)</div><code style={{ wordBreak: "break-all" }}>{data.connections.a2a_url}</code></div>
+              <div><div className="muted" style={{ fontSize: 12.5 }}>Agent radar (chat)</div><code style={{ wordBreak: "break-all" }}>{data.connections.radar_a2a_url}</code></div>
+              <div><div className="muted" style={{ fontSize: 12.5 }}>Měřený agent (A2A)</div><code style={{ wordBreak: "break-all" }}>{data.connections.a2a_url}</code></div>
             </div>
           </div>
 

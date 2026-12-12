@@ -41,7 +41,7 @@ export default function Layout() {
         : null,
     agent: overview?.investigations?.running ? { n: overview.investigations.running, cls: "brand" } : null,
   };
-  const down = status ? ["cert_check", "agent", "scrape_check", "chaos_check"].filter((k) => status[k] === false) : [];
+  const down = status ? ["cert_check", "agent", "radar", "scrape_check", "chaos_check"].filter((k) => status[k] === false) : [];
   const clusterTitle = !status ? "Zjišťuji stav…" : down.length ? `Nedostupné: ${down.join(", ")}` : "Všechny moduly dostupné";
 
   return (

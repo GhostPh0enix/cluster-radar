@@ -33,8 +33,29 @@ export const ROOT_CAUSES = {
   kyverno_policy: "Kyverno politika blokuje provoz",
   scrape_timeout: "Scrape nestihne timeout",
   no_endpoints: "Service nemá endpointy",
+  // certifikáty (spec 42)
+  cert_expired: "Certifikát vypršel",
+  cert_expiring: "Certifikát brzy vyprší",
+  san_mismatch: "Host není v certifikátu",
+  served_cert_mismatch: "Server vrací jiný certifikát",
+  secret_missing: "Chybí Secret s certifikátem",
+  dns_unresolvable: "Host se nepřeloží (DNS)",
+  backend_unavailable: "Backend neodpovídá",
+  // porucha
+  alert_missing_rule: "Chybí pravidlo alertu",
+  alert_threshold: "Práh alertu nesedí",
+  alert_ok: "Alerting funguje",
   unknown: "Příčinu se nepodařilo určit",
 };
+
+export const PAGES = { certifikaty: "Certifikáty", metriky: "Metriky", porucha: "Porucha", agent: "Agent" };
+
+// Text odpovědi agenta bez závěrečného bloku ```json (diagnóza se ukazuje jako karta).
+export function answerText(answer) {
+  if (!answer) return "";
+  const i = answer.lastIndexOf("```json");
+  return (i >= 0 ? answer.slice(0, i) : answer).trim();
+}
 
 export const rootCauseLabel = (rc) => ROOT_CAUSES[rc] || rc || "–";
 

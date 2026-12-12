@@ -1,10 +1,47 @@
 import { Fragment, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Eye, EyeOff, MessageCircle } from "lucide-react";
 
+import { AgentChat, useAgentChat } from "../chat.jsx";
 import { CHECKS, rootCauseLabel } from "../format.js";
-import { CERT_SCENARIOS, METRIC_SCENARIOS } from "../scenarios.js";
+import { CERT_SCENARIOS, DEMO_HOSTS, DEMO_SERVICES, METRIC_SCENARIOS } from "../scenarios.js";
 import { PageHead, StatusIcon } from "../ui.jsx";
+
+// Demo prostředí (spec 32): služba / host, co je rozbité, správná odpověď agenta. „Zeptat se“ otevře chat s radarem.
+function DemoTable({ items, kind, reveal, onAsk }) {
+  return (
+    <table className="table">
+      <thead>
+        <tr>
+          <th>{kind === "svc" ? "Služba" : "Host"}</th>
+          <th>{kind === "svc" ? "Co dělá" : "Zdroj"}</th>
+          {reveal ? <th>Porucha</th> : null}
+          {reveal ? <th>Správná odpověď</th> : null}
+          <th className="center" title="Vzor v měřicí sadě">Vzor</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((s) => (
+          <tr key={s.id}>
+            <td className="nowrap">
+              {kind === "svc"
+                ? <><span className="faint">{s.id.split("/")[0]}/</span><span className="host">{s.id.split("/")[1]}</span></>
+                : <div className="row-title">{reveal ? <StatusIcon status={s.result} /> : null}<span className="host">{s.id}</span></div>}
+            </td>
+            <td className="muted">{kind === "svc" ? s.what : s.source}</td>
+            {reveal ? <td>{s.broken}</td> : null}
+            {reveal ? <td>{rootCauseLabel(s.rootCause)}</td> : null}
+            <td className="center mono faint">{s.pattern}</td>
+            <td className="num">
+              <button className="btn btn-sm" onClick={() => onAsk(s)} title={s.question}><MessageCircle /> Zeptat se</button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 function MetricTable({ reveal, onAsk }) {
   const [open, setOpen] = useState({});
@@ -96,32 +133,58 @@ function CertTable({ reveal }) {
   );
 }
 
+function Section({ title, count, children }) {
+  return (
+    <>
+      <div className="section-title"><h2>{title}</h2><span className="count">{count}</span></div>
+      <div className="card" style={{ overflow: "hidden", marginBottom: 8 }}>
+        <div style={{ overflowX: "auto" }}>{children}</div>
+      </div>
+    </>
+  );
+}
+
 export default function Scenarios() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("metrics");
+  const [tab, setTab] = useState("demo");
   const [reveal, setReveal] = useState(false);
-  const ask = (q) => navigate(`/moduly/diagnostika-metrik?q=${encodeURIComponent(q)}`);
+  const chat = useAgentChat();
+  // Měřicí sada se ptá měřeného agenta (scrape-investigator), dotaz se jen předvyplní.
+  const ask = (q) => navigate(`/moduly/diagnostika-metrik?agent=scrape-investigator&q=${encodeURIComponent(q)}`);
+  const askDemo = (s, page) => chat.open(s.question, { page, context: { selected: page === "metriky" ? { service: s.id } : { host: s.id } } });
 
   return (
     <>
       <PageHead
         title="Scénáře"
-        info="Záměrně rozbité služby v clusteru se známou příčinou. Metriky: každý scénář je namespace scn-NN s aplikací podinfo a jednou poruchou. Sada test slouží jen k měření agenta (záložka Měření na stránce Agent). Certifikáty: hosty v namespace scn-cert, které najde kontrola certifikátů."
+        info="Záměrně rozbité služby a domény se známou příčinou. Demo prostředí je e-shop Pražírna (služby v namespace shop, checkout, payments…, domény *.gphoenix.eu) pro předvedení. Měřicí sada (scn-NN, scn-cert) má stejné poruchy a slouží k měření agenta; sadu test agentovi při ladění neukazujeme."
       >
         <div className="segmented">
-          <button className={tab === "metrics" ? "on" : ""} onClick={() => setTab("metrics")}>Metriky ({METRIC_SCENARIOS.length})</button>
-          <button className={tab === "certs" ? "on" : ""} onClick={() => setTab("certs")}>Certifikáty ({CERT_SCENARIOS.length})</button>
+          <button className={tab === "demo" ? "on" : ""} onClick={() => setTab("demo")}>Demo prostředí</button>
+          <button className={tab === "measure" ? "on" : ""} onClick={() => setTab("measure")}>Měřicí sada</button>
         </div>
         <button className={`btn ${reveal ? "on" : ""}`} onClick={() => setReveal(!reveal)}>
           {reveal ? <EyeOff /> : <Eye />} Řešení
         </button>
       </PageHead>
 
-      <div className="card" style={{ overflow: "hidden" }}>
-        <div style={{ overflowX: "auto" }}>
-          {tab === "metrics" ? <MetricTable reveal={reveal} onAsk={ask} /> : <CertTable reveal={reveal} />}
-        </div>
-      </div>
+      {tab === "demo" ? (
+        <>
+          <Section title="Služby" count={DEMO_SERVICES.length}>
+            <DemoTable items={DEMO_SERVICES} kind="svc" reveal={reveal} onAsk={(s) => askDemo(s, "metriky")} />
+          </Section>
+          <Section title="Domény" count={DEMO_HOSTS.length}>
+            <DemoTable items={DEMO_HOSTS} kind="host" reveal={reveal} onAsk={(s) => askDemo(s, "certifikaty")} />
+          </Section>
+        </>
+      ) : (
+        <>
+          <Section title="Metriky" count={METRIC_SCENARIOS.length}><MetricTable reveal={reveal} onAsk={ask} /></Section>
+          <Section title="Certifikáty" count={CERT_SCENARIOS.length}><CertTable reveal={reveal} /></Section>
+        </>
+      )}
+
+      <AgentChat chat={chat} page="agent" examples={DEMO_SERVICES.slice(7, 9).map((s) => s.question)} />
     </>
   );
 }
