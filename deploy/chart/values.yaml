@@ -90,7 +90,10 @@ components:
       requests: {cpu: 20m, memory: 96Mi}
       limits: {memory: 256Mi}
 
-  # Spec 60, řízená porucha (modul 3). Role na poruchy je v scenarios/K-chaos/rbac.yaml (jen namespace scn-chaos).
+  # Spec 60 a 61, řízená porucha (modul 3). Jediná komponenta, která v clusteru zapisuje. RBAC je cluster-wide
+  # (spec 61, Bezpečnost): poruchy jen v namespace s labelem cluster-radar/chaos=allowed (+ CHAOS_NAMESPACE)
+  # hlídá kód (scenario.resolve), RBAC to labelem omezit neumí. Chaos Mesh navíc jen v namespace s anotací
+  # chaos-mesh.org/inject=enabled.
   chaosCheck:
     enabled: true
     name: chaos-check
@@ -100,6 +103,25 @@ components:
       PROMETHEUS_URL: http://kps-kube-prometheus-stack-prometheus.monitoring:9090
       ALERTMANAGER_URL: http://kps-kube-prometheus-stack-alertmanager.monitoring:9093
       CHAOS_NAMESPACE: scn-chaos
+    clusterRules:
+      # patch jen kvůli odebrání finalizeru poruchy, která se nikdy neprojevila (jinak by zůstala viset).
+      - apiGroups: ["chaos-mesh.org"]
+        resources: ["podchaos", "stresschaos"]
+        verbs: ["get", "list", "create", "delete", "patch"]
+      - apiGroups: ["networking.k8s.io"]
+        resources: ["networkpolicies"]
+        verbs: ["get", "list", "create", "delete"]
+      # NodeFailure: cordon/uncordon (spec.unschedulable + anotace cluster-radar/cordoned-by).
+      - apiGroups: [""]
+        resources: ["nodes"]
+        verbs: ["get", "list", "patch"]
+      - apiGroups: [""]
+        resources: ["services", "pods", "namespaces"]
+        verbs: ["get", "list"]
+      # Scénáře: scn-chaos/chaos-scenarios + ConfigMapy s labelem cluster-radar/chaos-scenarios=true.
+      - apiGroups: [""]
+        resources: ["configmaps"]
+        verbs: ["get", "list"]
     resources:
       requests: {cpu: 10m, memory: 64Mi}
       limits: {memory: 192Mi}

@@ -7,6 +7,7 @@ Nasazuje aplikace z `apps/` do namespace `cluster-radar`. Do clusteru nasazuje j
 | `certCheck` | zapnuto | `cert-check:8080` | ClusterRole: ingresses, gateways, httproutes (get, list), secrets (get) |
 | `hubbleMcp` | zapnuto | `hubble-mcp:8080` | žádné (token se nepřipojuje) |
 | `scrapeCheck` | vypnuto (aplikace zatím není) | `scrape-check:8080` | ClusterRole podle spec 30, bez secrets |
+| `chaosCheck` | zapnuto | `chaos-check:8080` | ClusterRole podle spec 61: podchaos, stresschaos (get, list, create, delete, patch), networkpolicies (get, list, create, delete), nodes (get, list, patch), services, pods, namespaces, configmaps (get, list). Jediná komponenta se zápisem, kde smí, hlídá kód |
 | `webBackend` | vypnuto (spec 50, aplikace zatím není) | `web-backend:8080` | žádné; PVC 1 Gi `/data`, Secret `web-basic-auth` |
 | `webFrontend` | vypnuto | `web-frontend:8080` | žádné |
 

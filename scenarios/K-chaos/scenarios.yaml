@@ -1,7 +1,8 @@
 # Scénáře řízené poruchy (spec 60). chaos-check čte tento ConfigMap (klíč scenarios.yaml) z namespace scn-chaos.
-# spec = spec Chaos Mesh objektu (chaos-mesh.org/v1alpha1, kind podle `kind`), selektor scn-chaos/app=podinfo
-# a duration se doplní automaticky. kind NetworkPolicy = běžná NetworkPolicy (doplní se podSelector app=podinfo),
-# chaos-check ji po `duration` smaže.
+# Starý tvar bez `target` = target {namespace: scn-chaos, services: [podinfo]} (schéma v2 viz spec 61).
+# spec = spec Chaos Mesh objektu (chaos-mesh.org/v1alpha1, kind podle `kind`), selektor (Service.spec.selector
+# služby podinfo) a duration se doplní automaticky. kind NetworkPolicy = běžná NetworkPolicy (doplní se podSelector
+# podle téže služby), chaos-check ji po `duration` smaže.
 scenarios:
   - id: K1
     title: Pád aplikace

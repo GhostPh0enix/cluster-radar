@@ -82,7 +82,8 @@ Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy
 ## Rozhraní
 
 - HTTP (port 8080): `GET /api/v1/scenarios`, `POST /api/v1/run {"scenario": "K1"}` (asynchronně, vrátí `run_id`),
-  `GET /api/v1/runs/{id}`, `GET /healthz`.
+  `GET /api/v1/runs/{id}`, `GET /healthz`. Rozšíření (scénář v2 s `target`, `POST /api/v1/validate`,
+  `GET /api/v1/nodes`, inline scénář v `run`, NodeFailure) viz spec 61 a `apps/chaos-check/README.md`.
 - Proměnné: `PROMETHEUS_URL`, `ALERTMANAGER_URL` (`http://kps-kube-prometheus-stack-alertmanager.monitoring:9093`),
   `SCENARIOS_FILE`.
 - Web (spec 50): stránka **Řízená porucha** v sekci Moduly. Seznam scénářů, tlačítko Spustit, časová osa běhu
@@ -90,8 +91,8 @@ Evidence: `source` `prometheus` / `alertmanager` / `k8s` (název Chaos CR, časy
 
 ## Bezpečnost
 
-- Jediný modul, který v clusteru něco mění. RBAC: `create`, `get`, `list`, `delete` na `chaos-mesh.org` jen v `scn-chaos`
-  (Role v `scenarios/K-chaos/rbac.yaml`, ne ClusterRole) a `get` na ConfigMapu se scénáři. Ostatní jen čtení přes Prometheus a Alertmanager.
+- Jediný modul, který v clusteru něco mění. RBAC: původně Role jen v `scn-chaos`, od spec 61 ClusterRole v chartu
+  (`components.chaosCheck.clusterRules`); povolené namespace hlídá kód. Ostatní jen čtení přes Prometheus a Alertmanager.
 - Spouští ho jen člověk (web nebo API). Agent ho volat nesmí.
 - Chaos Mesh filtr namespace: porucha mimo `scn-chaos` nejde vytvořit.
 

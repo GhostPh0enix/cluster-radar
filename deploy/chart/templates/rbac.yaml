@@ -1,4 +1,5 @@
-{{- /* ClusterRole + ClusterRoleBinding pro komponenty s .clusterRules (seznamy z README aplikací). Jen čtení. */ -}}
+{{- /* ClusterRole + ClusterRoleBinding pro komponenty s .clusterRules (seznamy z README aplikací). Jen čtení,
+     výjimka chaos-check (poruchy a cordon nodu, spec 61). */ -}}
 {{- range $key, $c := .Values.components }}
 {{- if and $c.enabled $c.clusterRules }}
 {{- $ctx := dict "name" $c.name "root" $ }}

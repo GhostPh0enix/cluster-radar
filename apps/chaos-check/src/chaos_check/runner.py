@@ -1,7 +1,13 @@
-"""Průběh jednoho běhu (spec 60): předkontrola → porucha → čekání na alert → konec poruchy → obnova → úklid.
+"""Průběh jednoho běhu (spec 60, 61): předkontrola → porucha → čekání na alert → konec poruchy → obnova → úklid.
+
+Porucha podle `kind`:
+- PodChaos / StressChaos: jeden objekt Chaos Mesh na každou cílovou službu (selektor = Service.spec.selector),
+- NetworkPolicy: jedna NetworkPolicy na službu (podSelector = Service.spec.selector),
+- NodeFailure: cordon workeru (anotace cluster-radar/cordoned-by=<run_id>) + PodChaos pod-failure se selektorem
+  `nodes: [node]` a `namespaces` = povolené namespace. Na konci smazat a uncordon, i při chybě (`finally`).
 
 Čas a čekání jsou injektované (`clock`, `sleep`), aby šel běh testovat bez skutečného čekání.
-Výstup je běh podle spec 01 (`module: chaos-check`) doplněný o časovou osu.
+Výstup je běh podle spec 01 (`module: chaos-check`) doplněný o časovou osu a plán.
 """
 
 from __future__ import annotations
@@ -11,11 +17,12 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from .clients import NATIVE, ClientError, Cluster, Monitoring, duration_s
+from .clients import CORDON_ANNOTATION, NATIVE, ClientError, Cluster, Monitoring, duration_s
+from .config import Config
+from .scenario import ScenarioError, node_problems, normalize, resolve
 
 INJECT_TIMEOUT_S = 60
 DELETE_TIMEOUT_S = 60
-from .config import Config
 
 
 def iso(ts: float) -> str:
@@ -24,21 +31,31 @@ def iso(ts: float) -> str:
 
 class Run:
     def __init__(self, scenario: dict[str, Any], cfg: Config, cluster: Cluster, monitoring: Monitoring,
-                 clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep):
-        self.s = scenario
+                 clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
+                 plan: dict[str, Any] | None = None):
+        self.s, _ = normalize(scenario, cfg, require_id=False)   # starý tvar (K1–K4) → v2
+        self.s["id"] = self.s["id"] or "inline"
         self.cfg = cfg
         self.cluster = cluster
         self.mon = monitoring
         self.clock = clock
         self.sleep = sleep
+        self.plan = plan
         self.run_id = str(uuid.uuid4())
         self.t0 = clock()
-        self.chaos_name = f"cr-{scenario['id'].lower()}-{self.run_id[:8]}"
+        self.chaos_name = f"cr-{self.s['id'].lower()}-{self.run_id[:8]}"
+        self.ns: str = self.s["target"]["namespace"]
+        self.services: list[str] = self.s["target"]["services"]
+        self.labels = self.s["expected_alert_labels"] or None
+        self.objects: list[dict[str, Any]] = []   # vytvořené objekty poruchy: kind, name, namespace, injected
+        self.node: str | None = None              # node, na kterém proběhl (nebo se zkusil) cordon
         self.state: dict[str, Any] = {
             "run_id": self.run_id,
             "module": "chaos-check",
-            "scenario": {k: scenario.get(k) for k in ("id", "title", "description", "kind", "duration",
-                                                       "expected_alert", "expected_result")},
+            "scenario": {k: self.s.get(k) for k in ("id", "title", "description", "kind", "duration", "target",
+                                                     "expected_alert", "expected_alert_labels", "expected_result",
+                                                     "source")},
+            "plan": plan,
             "status": "running",
             "phase": "preflight",
             "started_at": iso(self.t0),
@@ -64,7 +81,7 @@ class Run:
             "check": check,
             "status": status,
             "confidence": "high",
-            "target": {"kind": "Service", "namespace": self.cfg.namespace, "name": self.cfg.service},
+            "target": {"kind": "Service", "namespace": self.ns, "name": ", ".join(self.services)},
             "message": message,
             "evidence": evidence or [],
         })
@@ -79,94 +96,106 @@ class Run:
                 return None
             self.sleep(self.cfg.poll_s)
 
+    def _all_up(self) -> bool:
+        return all(v is True for v in self.mon.target_up(self.ns, self.services).values())
+
+    def _up_query(self) -> str:
+        return f'up{{namespace="{self.ns}",service=~"{"|".join(self.services)}"}}'
+
     # ------------------------------------------------------------------ běh
 
     def execute(self) -> dict[str, Any]:
         s, alert = self.s, self.s["expected_alert"]
-        injected = False     # objekt poruchy existuje a je potřeba ho uklidit
-        took_effect = False  # porucha se opravdu projevila (Chaos Mesh AllInjected)
         try:
+            if self.plan is None:  # Run bez předchozí validace (testy): pravidla a plán teď
+                _, self.plan = resolve(s, self.cfg, self.cluster, None)
+                self.state["plan"] = self.plan
+
             # 1. Předkontrola
             rule = self.mon.rule_exists(alert)
             self._finding("alert_rule_present", "pass" if rule else "fail",
                           f"Pravidlo {alert} {'existuje' if rule else 'v Prometheu neexistuje'}.",
                           [{"source": "prometheus", "query": "/api/v1/rules", "result": f"{alert}: {'ano' if rule else 'ne'}"}])
-            up, firing = self.mon.target_up(), self.mon.alert_firing(alert)
-            healthy = up is True and not firing
+            ups, firing = self.mon.target_up(self.ns, self.services), self.mon.alert_firing(alert, self.labels)
+            healthy = all(v is True for v in ups.values()) and not firing
+            up_text = ", ".join(f"{k}={v}" for k, v in ups.items())
             self._finding("preflight_healthy", "pass" if healthy else "fail",
-                          "Služba je v pořádku, alert nefiruje." if healthy else
-                          f"Služba není v pořádku před poruchou (up={up}, alert firing={firing}). Porucha se nespustí.",
-                          [{"source": "prometheus", "query": f"up{{namespace={self.cfg.namespace},service={self.cfg.service}}}",
-                            "result": str(up)}])
-            self._event("preflight", f"pravidlo={'ano' if rule else 'ne'}, target up={up}")
+                          "Služby jsou v pořádku, alert nefiruje." if healthy else
+                          f"Služby nejsou v pořádku před poruchou (up: {up_text}; alert firing={firing}). Porucha se nespustí.",
+                          [{"source": "prometheus", "query": self._up_query(), "result": up_text}])
+            self._event("preflight", f"pravidlo={'ano' if rule else 'ne'}, target up: {up_text}")
             if not healthy:
                 return self._finish()
 
             # 2. Porucha
             self.state["phase"] = "chaos"
-            spec = dict(s.get("spec") or {})
-            if s["kind"] in NATIVE:
-                spec["podSelector"] = {"matchLabels": {"app": self.cfg.service}}
-            else:
-                spec["selector"] = {"namespaces": [self.cfg.namespace], "labelSelectors": {"app": self.cfg.service}}
-                spec["duration"] = s["duration"]
-            self.cluster.create_chaos(s["kind"], self.chaos_name, spec)
-            injected = True
+            self._inject()
             t_inject = self.clock()
-            self._event("chaos_started", f"{s['kind']} {self.chaos_name}, trvání {s['duration']}")
+            names = ", ".join(o["name"] for o in self.objects)
+            self._event("chaos_started", f"{s['kind']} {names} v {self.ns}, trvání {s['duration']}")
 
             # 2b. Projevila se porucha? Bez toho by chybějící alert vypadal jako slepé místo.
-            last: dict[str, Any] = {}
+            last: dict[str, str] = {}
 
             def active() -> bool:
-                last.update(self.cluster.chaos_status(s["kind"], self.chaos_name))
-                return bool(last.get("injected"))
+                for o in self.objects:
+                    if not o["injected"]:
+                        st = self.cluster.chaos_status(o["kind"], o["name"], o["namespace"])
+                        o["injected"] = bool(st.get("injected"))
+                        if st.get("message"):
+                            last["message"] = st["message"]
+                return all(o["injected"] for o in self.objects)
 
             took = self._wait_until(active, INJECT_TIMEOUT_S)
             if took is None:
                 msg = last.get("message") or "Chaos Mesh poruchu neaplikoval."
-                self._finding("chaos_injected", "error", f"Poruchu se nepodařilo vyvolat: {msg}",
-                              [{"source": "k8s", "query": f"{s['kind']}/{self.chaos_name} status", "result": msg[:500]}])
+                pending = ", ".join(o["name"] for o in self.objects if not o["injected"])
+                self._finding("chaos_injected", "error", f"Poruchu se nepodařilo vyvolat ({pending}): {msg}",
+                              [{"source": "k8s", "query": f"{s['kind']}/{pending} status", "result": msg[:500]}])
                 self._event("chaos_failed", msg[:300])
                 self.state["error"] = f"Poruchu se nepodařilo vyvolat, výsledek se nevyhodnocuje: {msg[:300]}"
                 return self._finish(status="error")
-            took_effect = True
             self._finding("chaos_injected", "pass", f"Porucha působí ({round(took)} s po vytvoření).")
 
             # 3. Alert
             self.state["phase"] = "waiting_alert"
-            fired = self._wait_until(lambda: self.mon.alert_firing(alert), float(s.get("alert_timeout_s", 180)))
+            timeout = s["alert_timeout_s"]
+            query = f'alertname="{alert}"' + "".join(f',{k}="{v}"' for k, v in (self.labels or {}).items())
+            fired = self._wait_until(lambda: self.mon.alert_firing(alert, self.labels), float(timeout))
             if fired is not None:
                 self._event("alert_fired", f"{alert} za {round(fired)} s")
                 self._finding("alert_fired", "pass", f"Alert {alert} přišel {round(fired)} s po začátku poruchy.",
-                              [{"source": "alertmanager", "query": f'alertname="{alert}"', "result": f"active po {round(fired)} s"}])
+                              [{"source": "alertmanager", "query": query, "result": f"active po {round(fired)} s"}])
             else:
-                self._event("alert_missing", f"{alert} nepřišel do {s.get('alert_timeout_s', 180)} s")
+                self._event("alert_missing", f"{alert} nepřišel do {timeout} s")
                 self._finding("alert_fired", "fail",
-                              f"Alert {alert} nepřišel do {s.get('alert_timeout_s', 180)} s. Slepé místo v alertingu.",
-                              [{"source": "alertmanager", "query": f'alertname="{alert}"', "result": "žádný aktivní alert"}])
+                              f"Alert {alert} nepřišel do {timeout} s. Slepé místo v alertingu.",
+                              [{"source": "alertmanager", "query": query, "result": "žádný aktivní alert"}])
 
-            # 4. Konec poruchy (doběhne trvání, pak se objekt smaže)
+            # 4. Konec poruchy (doběhne trvání, pak se objekty smažou a node se vrátí)
             self.state["phase"] = "chaos_ending"
             remaining = t_inject + duration_s(s["duration"]) - self.clock()
             while remaining > 0:
                 self.sleep(min(self.cfg.poll_s, remaining))
                 remaining = t_inject + duration_s(s["duration"]) - self.clock()
-            self._remove(s["kind"], took_effect)
-            injected = False
-            self._event("chaos_ended", self.chaos_name)
+            self._remove_all()
+            self._event("chaos_ended", names)
+            if self.node:
+                self._uncordon()
 
             # 5. Obnova
             self.state["phase"] = "recovery"
-            rec_timeout = float(s.get("recovery_timeout_s", 300))
-            recovered = self._wait_until(lambda: self.mon.target_up() is True, rec_timeout)
+            rec_timeout = float(s["recovery_timeout_s"])
+            recovered = self._wait_until(self._all_up, rec_timeout)
             self._finding("service_recovered", "pass" if recovered is not None else "fail",
-                          f"Služba se obnovila za {round(recovered)} s." if recovered is not None
-                          else f"Služba se neobnovila do {round(rec_timeout)} s.")
+                          f"Služby se obnovily za {round(recovered)} s." if recovered is not None
+                          else f"Služby se neobnovily do {round(rec_timeout)} s.",
+                          [{"source": "prometheus", "query": self._up_query(),
+                            "result": "up" if recovered is not None else "down"}])
             if recovered is not None:
                 self._event("service_recovered", f"za {round(recovered)} s")
             if fired is not None:
-                resolved = self._wait_until(lambda: not self.mon.alert_firing(alert), rec_timeout)
+                resolved = self._wait_until(lambda: not self.mon.alert_firing(alert, self.labels), rec_timeout)
                 self._finding("alert_resolved", "pass" if resolved is not None else "fail",
                               "Alert zmizel." if resolved is not None else f"Alert nezmizel do {round(rec_timeout)} s.")
                 if resolved is not None:
@@ -174,6 +203,10 @@ class Run:
             else:
                 self._finding("alert_resolved", "skip", "Alert nepřišel, není co ukončit.")
             return self._finish()
+        except ScenarioError as exc:
+            self.state["error"] = f"Scénář neprošel validací: {exc}"
+            self._event("error", self.state["error"])
+            return self._finish(status="error")
         except ClientError as exc:
             self.state["error"] = str(exc)
             self._event("error", str(exc))
@@ -183,23 +216,82 @@ class Run:
             self._event("error", self.state["error"])
             return self._finish(status="error")
         finally:
-            if injected:
-                try:
-                    self._remove(s["kind"], took_effect)
-                    self._event("cleanup", f"{self.chaos_name} smazán")
-                except Exception:  # noqa: BLE001
-                    self._event("cleanup_failed", f"{self.chaos_name} se nepodařilo smazat, Chaos Mesh ho ukončí po {s['duration']}")
+            self._cleanup()
 
-    def _remove(self, kind: str, took_effect: bool) -> None:
+    # ------------------------------------------------------------------ porucha a úklid
+
+    def _inject(self) -> None:
+        s, plan = self.s, self.plan or {}
+        kind = s["kind"]
+        if kind == "NodeFailure":
+            node = plan["node"]
+            problems = node_problems(self.cluster.list_nodes(), node)   # stav se mohl od validace změnit
+            if problems:
+                raise ClientError("Node nejde vyřadit: " + " ".join(problems))
+            self.node = node
+            self.cluster.cordon_node(node, self.run_id)
+            self._event("node_cordoned", f"{node} (anotace {CORDON_ANNOTATION}={self.run_id})")
+            spec = {"action": "pod-failure", "mode": "all", "duration": s["duration"],
+                    "selector": {"nodes": [node], "namespaces": list(plan["namespaces"])}}
+            self._create("PodChaos", self.chaos_name, spec)
+            return
+        services = plan["services"]
+        for i, svc in enumerate(services):
+            name = self.chaos_name if len(services) == 1 else f"{self.chaos_name}-{i + 1}"
+            spec = {k: v for k, v in (s.get("spec") or {}).items() if k not in ("selector", "duration", "podSelector")}
+            if kind in NATIVE:
+                spec["podSelector"] = {"matchLabels": dict(svc["selector"])}
+            else:
+                spec.setdefault("mode", "all")
+                spec["selector"] = {"namespaces": [self.ns], "labelSelectors": dict(svc["selector"])}
+                spec["duration"] = s["duration"]
+            self._create(kind, name, spec)
+
+    def _create(self, kind: str, name: str, spec: dict[str, Any]) -> None:
+        self.cluster.create_chaos(kind, name, spec, self.ns)
+        self.objects.append({"kind": kind, "name": name, "namespace": self.ns, "injected": False})
+
+    def _remove_all(self) -> None:
+        while self.objects:
+            self._remove(self.objects[0])
+            self.objects.pop(0)
+
+    def _remove(self, o: dict[str, Any]) -> None:
         """Smaže objekt poruchy a počká, až zmizí. Neprojevenou poruchu drží finalizer Chaos Mesh: ten se odebere.
         Projevenou poruchu nikdy (finalizer hlídá, že se síť nebo proces opravdu obnoví)."""
-        self.cluster.delete_chaos(kind, self.chaos_name)
-        gone = self._wait_until(lambda: not self.cluster.chaos_status(kind, self.chaos_name)["exists"], DELETE_TIMEOUT_S)
-        if gone is None and not took_effect:
-            self.cluster.force_remove_finalizers(kind, self.chaos_name)
-            self._event("cleanup_forced", f"{self.chaos_name}: odebrán finalizer neprojevené poruchy")
+        kind, name, ns = o["kind"], o["name"], o["namespace"]
+        self.cluster.delete_chaos(kind, name, ns)
+        gone = self._wait_until(lambda: not self.cluster.chaos_status(kind, name, ns)["exists"], DELETE_TIMEOUT_S)
+        if gone is None and not o["injected"]:
+            self.cluster.force_remove_finalizers(kind, name, ns)
+            self._event("cleanup_forced", f"{name}: odebrán finalizer neprojevené poruchy")
         elif gone is None:
-            self._event("cleanup_pending", f"{self.chaos_name} čeká na obnovu v Chaos Mesh")
+            self._event("cleanup_pending", f"{name} čeká na obnovu v Chaos Mesh")
+
+    def _uncordon(self) -> None:
+        """Uncordon jen nodu s naší anotací (kdo ho mezitím převzal nebo vrátil, tomu do toho nesaháme)."""
+        node = next((n for n in self.cluster.list_nodes() if n["name"] == self.node), None)
+        if node is not None and (node.get("annotations") or {}).get(CORDON_ANNOTATION) == self.run_id:
+            self.cluster.uncordon_node(self.node)
+            self._event("node_uncordoned", self.node)
+        else:
+            self._event("uncordon_skipped", f"{self.node} nemá anotaci tohoto běhu")
+        self.node = None
+
+    def _cleanup(self) -> None:
+        for o in list(self.objects):
+            try:
+                self._remove(o)
+                self.objects.remove(o)
+                self._event("cleanup", f"{o['name']} smazán")
+            except Exception:  # noqa: BLE001
+                self._event("cleanup_failed", f"{o['name']} se nepodařilo smazat, Chaos Mesh ho ukončí po {self.s['duration']}")
+        if self.node:
+            node = self.node
+            try:
+                self._uncordon()
+            except Exception:  # noqa: BLE001
+                self._event("cleanup_failed", f"{node}: uncordon selhal, proběhne při dalším běhu nebo startu chaos-check")
 
     def _finish(self, status: str = "done") -> dict[str, Any]:
         findings = self.state["findings"]
