@@ -11,7 +11,7 @@ spec:
   apiKeySecret: kagent-anthropic
   apiKeySecretKey: ANTHROPIC_API_KEY
   anthropic:
-    maxTokens: 4096
+    maxTokens: 8192
 ---
 apiVersion: kagent.dev/v1alpha2
 kind: ModelConfig
@@ -24,4 +24,4 @@ spec:
   apiKeySecret: kagent-anthropic
   apiKeySecretKey: ANTHROPIC_API_KEY
   anthropic:
-    maxTokens: 4096
+    maxTokens: 8192

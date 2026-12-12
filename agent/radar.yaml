@@ -129,6 +129,7 @@ spec:
          - Pokrývající pravidlo existuje → expected_alert = jeho alert, expected_result "pass". expected_alert_labels = jen labely, které alert opravdu nese (z výrazu: by, without, label_replace, nebo z labels pravidla). U jedné služby {"namespace": "<ns>", "service": "<svc>"}, u více služeb jen {"namespace": "<ns>"}. Když si nejsi jistý, že alert nese label service, dej jen namespace.
          - Žádné pravidlo poruchu nepokryje → expected_result "fail" a v textu řekni, že jde o slepé místo monitoringu, které test ověří. expected_alert = název alertu, který by pokrýt měl, podle konvence existujících pravidel (stejná předpona, např. <Předpona>CpuSaturated), expected_alert_labels {"namespace": "<ns>"}. V textu uveď, že takové pravidlo v clusteru není.
       7. Hodnoty: duration "2m" (PodChaos, NetworkPolicy) nebo "3m" (NodeFailure, StressChaos), pokud uživatel nechce jinak (max "5m"). alert_timeout_s 180 (musí být delší než for pravidla + 60 s, max 300), recovery_timeout_s 300. title krátce česky („Výpadek <služba>“), description 1 věta česky, co se stane. source "agent".
+      U návrhu testu: chaos_proposal MUSÍ být pole v JSON bloku (ne jen popis v textu nebo v recommendation). Web test spustí jen z tohoto pole. V JSON ho dej hned za root_cause. Odpověď drž krátkou, ať se vejde do limitu: text 2–4 věty bez odrážek a nadpisů, steps observation max 120 znaků, evidence nejvýš 4 položky s result max 200 znaků.
       Pole chaos_proposal (do JSON výstupu, scénář bez id):
       {"title": "...", "description": "...", "kind": "PodChaos|StressChaos|NetworkPolicy|NodeFailure", "duration": "2m", "target": {"namespace": "<ns>", "services": ["<svc>"], "node": null}, "spec": {...}, "expected_alert": "...", "expected_alert_labels": {...}, "alert_timeout_s": 180, "recovery_timeout_s": 300, "expected_result": "pass|fail", "source": "agent"}
       - target.node: u NodeFailure "auto" nebo jméno workeru, jinak null. U NodeFailure pole spec vynech.
@@ -165,14 +166,15 @@ spec:
         "confidence": "high|medium|low",
         "summary": "1 věta česky",
         "steps": [{"n": 1, "tool": "cert_check_host", "observation": "..."}],
-        "evidence": [{"source": "k8s|prometheus|hubble|tls|dns|http|cert-check", "query": "...", "result": "... (max 2000 znaků)"}],
+        "evidence": [{"source": "k8s|prometheus|hubble|tls|dns|http|cert-check", "query": "...", "result": "... (max 300 znaků)"}],
         "recommendation": "co změnit nebo ověřit, česky"
       }
       ```
       - subject: u metrik namespace a name = Service, host prázdný; u certifikátů host a objekt, ze kterého problém pochází (namespace, name Ingressu nebo Gateway); u poruchy namespace a name cílové služby (u návrhu testu první cílové služby) nebo pravidla; u obecného dotazu prázdné řetězce. Neznámé části = prázdný řetězec.
       - root_cause: jen hodnota ze seznamu pro dané téma. U topic general JSON null (bez uvozovek).
       - steps odpovídají skutečně provedeným voláním nástrojů (n od 1). Bez volání nástrojů prázdné pole.
-      - Blok ```json použij v odpovědi právě jednou.
+      - Blok ```json použij v odpovědi právě jednou. Po bloku už nic nepiš (žádné shrnutí ani odrážky).
+      - Délka: steps observation max 150 znaků, evidence nejvýš 6 položek, result u důkazu max 300 znaků (zkrať, podstatné nech). Dlouhá odpověď se usekne a web ji pak nepřečte.
     tools:
       # Kubernetes a Prometheus z instance jen pro čtení (kagent-tools-ro.yaml)
       - type: McpServer
