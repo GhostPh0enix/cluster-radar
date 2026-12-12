@@ -89,9 +89,9 @@ DEMO_HOSTS: list[dict[str, Any]] = [
     {"host": "pay.gphoenix.eu", "target": GATEWAY, "secret": "payments-gphoenix-eu-tls",
      "cert": lambda: certificate("pay.gphoenix.eu", ["payments.gphoenix.eu"], 71),
      "checks": {"secret_validity": ("fail", "Host pay.gphoenix.eu není v SAN certifikátu (SAN: payments.gphoenix.eu).")}},
-    {"host": "logs.gphoenix.eu", "target": ("Ingress", "monitoring", "loki-ingest"), "secret": "loki-ingest-tls",
-     "cert": lambda: certificate("logs.gphoenix.eu", ["*.gphoenix.eu"], 64),
-     "checks": {"tls_match": ("fail", "Server vrací jiný certifikát (CN=*.gphoenix.eu), než je v Secretu loki-ingest-tls.")}},
+    {"host": "logs.gphoenix.eu", "target": ("Ingress", "logging", "loki-ingest"), "secret": "logs-tls",
+     "cert": lambda: certificate("logs.gphoenix.eu", ["logs.gphoenix.eu"], 64),
+     "checks": {"tls_match": ("fail", "Server vrací jiný certifikát (CN=shop.gphoenix.eu), než je v Secretu logs-tls.")}},
     {"host": "api.gphoenix.eu", "target": GATEWAY, "secret": "api-gphoenix-eu-tls",
      "cert": lambda: certificate("api.gphoenix.eu", ["api.gphoenix.eu"], 83),
      "checks": {"http_reachable": ("fail", "HTTP 503 Service Unavailable (HTTPRoute api → shop/inventory bez endpointů).")}},
@@ -346,16 +346,16 @@ def _hosts_kb() -> dict[str, dict[str, Any]]:
         ),
         "logs.gphoenix.eu": _cert(
             "logs.gphoenix.eu", "served_cert_mismatch",
-            "Secret v Ingressu loki-ingest je platný, ale na logs.gphoenix.eu odpovídá Gateway s jiným certifikátem (*.gphoenix.eu).",
-            "Přidat listener Gateway pro logs.gphoenix.eu s certifikátem loki-ingest-tls, nebo Ingress nahradit HTTPRoute.",
-            [_step("cert_check_host", "Ingress monitoring/loki-ingest: Secret platí, host v SAN; server vrací jiný certifikát (CN=*.gphoenix.eu)"),
-             _step("cert_list_targets", f"logs.gphoenix.eu je v Ingress monitoring/loki-ingest i v {gw}"),
-             _step("k8s_get_resource_yaml", "Ingress loki-ingest: tls.secretName loki-ingest-tls, provoz na 78.128.235.166 obsluhuje Gateway radar")],
-            [{"source": "tls", "query": "handshake logs.gphoenix.eu:443", "result": "CN=*.gphoenix.eu, sha256 se liší od Secretu"},
+            "Secret v Ingressu loki-ingest je platný, ale na logs.gphoenix.eu odpovídá Gateway s certifikátem pro shop.gphoenix.eu.",
+            "Přidat listener Gateway pro logs.gphoenix.eu s certifikátem logs-tls, nebo Ingress nahradit HTTPRoute.",
+            [_step("cert_check_host", "Ingress logging/loki-ingest: Secret platí, host v SAN; server vrací certifikát CN=shop.gphoenix.eu (logs není v SAN)"),
+             _step("cert_list_targets", f"logs.gphoenix.eu je v Ingress logging/loki-ingest i v {gw}"),
+             _step("k8s_get_resource_yaml", "Ingress loki-ingest: tls.secretName logs-tls, provoz na 78.128.235.166 obsluhuje Gateway radar")],
+            [{"source": "tls", "query": "handshake logs.gphoenix.eu:443", "result": "CN=shop.gphoenix.eu, SAN shop.gphoenix.eu, sha256 se liší od Secretu"},
              {"source": "cert-check", "query": "check-host logs.gphoenix.eu", "result": "tls_match: fail"}],
             answer="Certifikát v Secretu je v pořádku a stejně to nefunguje. Ingress loki-ingest odkazuje na platný "
-                   "loki-ingest-tls, ale provoz na logs.gphoenix.eu obsluhuje Gateway radar a ta vrací jiný certifikát "
-                   "(*.gphoenix.eu). Loki proto v logu hlásí x509.",
+                   "logs-tls, ale provoz na logs.gphoenix.eu obsluhuje Gateway radar a ta vrací certifikát "
+                   "pro shop.gphoenix.eu. Loki proto v logu hlásí x509.",
         ),
         "legacy.gphoenix.eu": _cert(
             "legacy.gphoenix.eu", "cert_expired", "Certifikát legacy.gphoenix.eu vypršel před 2 dny, Envoy listener odmítl.",
