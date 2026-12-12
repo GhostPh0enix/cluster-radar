@@ -45,6 +45,7 @@ export const ROOT_CAUSES = {
   alert_missing_rule: "Chybí pravidlo alertu",
   alert_threshold: "Práh alertu nesedí",
   alert_ok: "Alerting funguje",
+  chaos_proposal: "Návrh testu",
   unknown: "Příčinu se nepodařilo určit",
 };
 

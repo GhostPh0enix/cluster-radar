@@ -1,6 +1,6 @@
 # web
 
-Webové rozhraní Cluster Radaru (spec 50, 51): Přehled, Certifikáty (sledované domény), Metriky, Agent (chat),
+Webové rozhraní Cluster Radaru (spec 50, 51, 60, 61): Přehled, Certifikáty (sledované domény), Metriky, Agent (chat),
 Porucha, Scénáře, Nastavení. Na Certifikátech, Metrikách a Poruše otevře „Zeptat se“ boční chat s agentem `radar`
 (spec 42) s kontextem stránky.
 Jeden image: FastAPI vrací API na `/api/*` a sestavený React frontend na `/`. Vše je za HTTP Basic.
@@ -26,10 +26,17 @@ Kubernetes, vpravo půlka radaru.
 | `POST /api/runs/cert-check` | Zkontroluje sledované domény na pozadí, vrátí `run_id` (bez sledovaných 409). Hosty v clusteru přes cert-check `POST /api/v1/run {"hosts"}`, ostatní přes `POST /api/v1/check-host`; výsledek `findings[]` + `targets[]` s `certificate` |
 | `GET /api/runs?module=cert-check`, `GET /api/runs/{id}` | Historie a detail běhu (doplněné `targets[]` podle spec 01) |
 | `POST /api/chat` `{"page", "context", "message", "thread_id", "agent"}` | Dotaz do chatu, vrátí `{"id", "thread_id"}`. `page` = `certifikaty\|metriky\|porucha\|agent`, `agent` = `radar` (výchozí) nebo `scrape-investigator` („Proč?“ ve Sběru metrik). Agentovi jde `[kontext]` + `[dotaz]` (spec 42), navazující dotaz se stejným A2A `contextId` |
-| `GET /api/chat/{id}` | Zpráva: jako `GET /api/investigations/{id}` + `thread_id`, `page`, `context`, `steps` (průběžné kroky) |
+| `GET /api/chat/{id}` | Zpráva: jako `GET /api/investigations/{id}` + `thread_id`, `page`, `context`, `steps` (průběžné kroky), `chaos_proposal` (návrh testu z diagnózy agenta beze změny, spec 61, jinak `null`) |
 | `GET /api/chat?thread_id=…`, `GET /api/chat` | Zprávy vlákna, bez parametru seznam vláken (historie na stránce Agent) |
 | `POST /api/investigations` `{"question": "..."}` | Pošle dotaz agentovi přes A2A (`message/send`) na pozadí, vrátí `id` |
 | `GET /api/investigations`, `GET /api/investigations/{id}` | Stav, odpověď, diagnóza JSON (poslední blok ```json). Chaty jsou ve stejné tabulce (`page`, `thread_id`, `context_json`, `agent`) |
+| `GET /api/chaos/scenarios` | Testy řízené poruchy: builtin z chaos-check `GET /api/v1/scenarios` (K\*, D\*) + uložené (`U-…`), u každého `saved`, `source` (`builtin\|user\|agent`) a `last_run` (`status`, `result`, `matches_expectation`, `alert_after_s`) |
+| `POST /api/chaos/scenarios` `{"scenario": {...}}` | Uloží test (schéma v2, spec 61) po validaci pod ID `U-<8 znaků>` do tabulky `chaos_scenarios`, 201. Neplatný = 422 `{"detail", "errors"}` |
+| `DELETE /api/chaos/scenarios/{id}` | Smaže uložený test (builtin 400). Běhy zůstanou v historii |
+| `POST /api/chaos/validate` `{"scenario": {...}}` | Proxy na chaos-check `POST /api/v1/validate`: `{"scenario", "warnings", "plan"}` nebo 422 `{"detail", "errors"}` |
+| `GET /api/chaos/nodes` | Proxy na chaos-check `GET /api/v1/nodes` (workery, `pods_in_allowed`) |
+| `POST /api/chaos/runs` `{"scenario": "K1" \| "U-…" \| {...}}` | Spustí test, vrátí `id` běhu (jeden naráz, jinak 409). Builtin jde chaos-check podle ID, uložený test a návrh agenta inline (chaos-check ho znovu validuje) |
+| `GET /api/chaos/runs`, `GET /api/chaos/runs/{id}` | Historie a detail běhu (během běhu `live` = stav z chaos-check, po konci uložený výsledek) |
 | `POST /api/runs/scrape-check` `{"services": "ns/svc
 …"}` | Kontrola sběru metrik pro seznam služeb: pro každou volá scrape-check `POST /api/v1/check` (spec 30). Demo režim vrací výsledky podle tabulky ve spec 30. |
 | `GET /api/overview` | Data pro Přehled (poslední kontrola, poslední diagnóza, aktivita) |
@@ -48,12 +55,13 @@ UI se na běžící úlohy ptá každé 3 s.
 | `CERT_CHECK_URL` | `http://cert-check.cluster-radar.svc:8080` | |
 | `CERT_CHECK_TIMEOUT_S` | `60` | |
 | `SCRAPE_CHECK_URL` | `http://scrape-check.cluster-radar.svc:8080` | |
+| `CHAOS_CHECK_URL` | `http://chaos-check.cluster-radar.svc:8080` | Řízená porucha (spec 60, 61) |
 | `KAGENT_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator` | Měřený agent: měření, „Proč?“ ve Sběru metrik |
 | `KAGENT_RADAR_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/radar` | Agent `radar` pro chat (spec 42, 51) |
 | `AGENT_TIMEOUT_S` | `400` | |
 | `DB_PATH` | `./radar.db` | |
 | `STATIC_DIR` | `src/radar_web/static` | Sestavený frontend (v image `/app/static`). |
-| `RADAR_DEMO` | `0` | `1` = nevolá cert-check ani agenty, vrací ukázková data demo prostředí (spec 32: `shop/storefront`, `checkout/checkout`, `*.gphoenix.eu`) a naplní prázdnou DB. Chat odpovídá podle klíčových slov (6 dotazů ze spec 42 a další služby a domény). Sledované domény začínají prázdné. |
+| `RADAR_DEMO` | `0` | `1` = nevolá cert-check ani agenty, vrací ukázková data demo prostředí (spec 32: `shop/storefront`, `checkout/checkout`, `*.gphoenix.eu`) a naplní prázdnou DB. Chat odpovídá podle klíčových slov (6 dotazů ze spec 42 a další služby a domény). Sledované domény začínají prázdné. Porucha: testy K1, K2, K4 a D1–D3, návrh testu na „otestuj / co když / vypadne …“ + „storefront“, „worker/node/uzel“ nebo „CPU“, validace nad demo clusterem (`node: auto` → `kube-worker-2`), běh zrychlený na sekundy. |
 
 ## Lokálně
 
@@ -90,6 +98,15 @@ default-deny, je potřeba povolit provoz z `cluster-radar/web-backend`.
   s odpovědí (streamování `message/stream` zatím ne).
 - U hostu v clusteru je certifikát v detailu, jen když ho cert-check vrátí v `targets[].certificate` běhu
   `POST /api/v1/run` (check-host ho vrací vždy).
+
+## Porucha (spec 60, 61)
+
+Seznam testů: builtin z chaos-check a uložené, u každého čekaný výsledek (alert má přijít / slepé místo), poslední
+běh a Spustit (uložené jde smazat). Před spuštěním web vždy zavolá `validate` a ukáže potvrzení s plánem a varováními.
+**Nový test** otevře chat s agentem `radar` (stránka `porucha`) a příklady jako čipy. Když odpověď obsahuje
+`chaos_proposal`, chat ukáže kartu návrhu (co, kde nebo node, jak dlouho, čekaný alert a výsledek, varování a plán
+z `validate`, který se volá sám) s tlačítky Uložit, Spustit (potvrzení) a Upravit (JSON v rozbalovacím editoru,
+Ověřit = znovu `validate`). Detail běhu: verdikt, druh poruchy a cíl, u NodeFailure node a v průběhu cordon/uncordon.
 
 ## Měření agenta z webu
 

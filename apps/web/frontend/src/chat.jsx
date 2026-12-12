@@ -5,6 +5,7 @@ import { AlertTriangle, Bot, ChevronDown, ChevronRight, Lightbulb, MessageCircle
 
 import { api } from "./api.js";
 import { CONFIDENCE, answerText, fmtTime, rootCauseLabel } from "./format.js";
+import { ProposalCard } from "./proposal.jsx";
 
 const POLL_MS = 1500;
 
@@ -86,22 +87,24 @@ function Steps({ steps }) {
 }
 
 // Karta diagnózy: příčina, jistota, doporučení; kroky a důkazy rozbalitelné.
-export function DiagnosisCard({ m }) {
+// compact = jen kroky (u návrhu testu je hlavní karta návrhu).
+export function DiagnosisCard({ m, compact = false }) {
   const [open, setOpen] = useState(false);
   const d = m.diagnosis || {};
   const steps = m.steps || d.steps || [];
   const subject = d.subject?.host || (d.subject?.name ? `${d.subject.namespace}/${d.subject.name}` : null);
   const hasMore = steps.length || d.evidence?.length;
+  if (compact && !hasMore) return null;
   return (
-    <div className="diag">
-      {d.root_cause ? (
+    <div className={`diag ${compact ? "compact" : ""}`}>
+      {d.root_cause && !compact ? (
         <div className="diag-head">
           <span className="diag-title">{rootCauseLabel(d.root_cause)}</span>
           {d.confidence ? <span className={`pill ${d.confidence}`}>{CONFIDENCE[d.confidence]}</span> : null}
           {subject ? <span className="faint mono">{subject}</span> : null}
         </div>
       ) : null}
-      {d.recommendation ? <div className="reco"><Lightbulb /><div>{d.recommendation}</div></div> : null}
+      {d.recommendation && !compact ? <div className="reco"><Lightbulb /><div>{d.recommendation}</div></div> : null}
       {hasMore ? (
         <div>
           <button className="btn btn-ghost btn-sm" onClick={() => setOpen(!open)}>
@@ -125,7 +128,7 @@ export function DiagnosisCard({ m }) {
   );
 }
 
-function AgentMessage({ m }) {
+function AgentMessage({ m, actions }) {
   let body;
   if (m.status === "running") {
     body = (
@@ -140,7 +143,8 @@ function AgentMessage({ m }) {
     body = (
       <>
         <div className="msg-text">{answerText(m.answer) || m.diagnosis?.summary}</div>
-        {m.diagnosis ? <DiagnosisCard m={m} /> : null}
+        {m.chaos_proposal ? <ProposalCard proposal={m.chaos_proposal} actions={actions} /> : null}
+        {m.diagnosis ? <DiagnosisCard m={m} compact={!!m.chaos_proposal} /> : null}
       </>
     );
   }
@@ -152,7 +156,7 @@ function AgentMessage({ m }) {
   );
 }
 
-function Composer({ onSend, disabled, draft }) {
+function Composer({ onSend, disabled, draft, placeholder }) {
   const [text, setText] = useState(draft || "");
   useEffect(() => { if (draft) setText(draft); }, [draft]);
   const submit = (e) => {
@@ -165,7 +169,7 @@ function Composer({ onSend, disabled, draft }) {
   return (
     <form className="chat-composer" onSubmit={submit}>
       <textarea
-        className="textarea" rows={1} placeholder="Zeptejte se…" aria-label="Dotaz pro agenta" value={text}
+        className="textarea" rows={1} placeholder={placeholder || "Zeptejte se…"} aria-label="Dotaz pro agenta" value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) submit(e); }}
       />
@@ -178,7 +182,10 @@ function Composer({ onSend, disabled, draft }) {
 
 // Vlákno chatu: zprávy, příklady (prázdné vlákno) a pole pro dotaz.
 // seed = {message, at, page?, agent?}: odešle se jednou jako nové vlákno (např. „Zeptat se“ u scénáře).
-export function ChatThread({ threadId, setThreadId, page, context, examples, agent = "radar", seed, draft, onChange }) {
+// actions = {onSaved, onStarted}: co stránka udělá po uložení / spuštění testu z návrhu agenta (spec 61).
+export function ChatThread({
+  threadId, setThreadId, page, context, examples, agent = "radar", seed, draft, onChange, actions, placeholder,
+}) {
   const { messages, error, send, busy } = useThread(threadId, setThreadId, onChange);
   const bodyRef = useRef(null);
   const lastSeed = useRef(null);
@@ -202,7 +209,7 @@ export function ChatThread({ threadId, setThreadId, page, context, examples, age
         {messages.map((m) => (
           <div key={m.id} className="stack" style={{ gap: 10 }}>
             <div className="msg-user">{m.question}</div>
-            <AgentMessage m={m} />
+            <AgentMessage m={m} actions={actions} />
           </div>
         ))}
         {!messages.length && !threadId ? (
@@ -219,20 +226,22 @@ export function ChatThread({ threadId, setThreadId, page, context, examples, age
       </div>
       <div className="chat-foot">
         {agent !== "radar" && !messages.length ? <div className="faint" style={{ marginBottom: 6 }}>Agent: {agent}</div> : null}
-        <Composer onSend={ask} disabled={busy} draft={draft} />
+        <Composer onSend={ask} disabled={busy} draft={draft} placeholder={placeholder} />
       </div>
     </>
   );
 }
 
 // Stav bočního panelu pro stránku: open(dotaz?) otevře panel, s dotazem rovnou založí nové vlákno.
+// openNew() otevře prázdné nové vlákno (příklady jako čipy), např. „Nový test“ na Poruše.
 export function useAgentChat() {
-  const [state, setState] = useState({ open: false, seed: null });
+  const [state, setState] = useState({ open: false, seed: null, fresh: null });
   const open = useCallback((message, extra = {}) => {
-    setState({ open: true, seed: message ? { message, at: Date.now(), ...extra } : null });
+    setState((s) => ({ ...s, open: true, seed: message ? { message, at: Date.now(), ...extra } : null }));
   }, []);
+  const openNew = useCallback(() => setState({ open: true, seed: null, fresh: Date.now() }), []);
   const close = useCallback(() => setState((s) => ({ ...s, open: false })), []);
-  return { ...state, open, close, isOpen: state.open };
+  return { ...state, open, openNew, close, isOpen: state.open };
 }
 
 export function AskButton({ onClick }) {
@@ -248,7 +257,7 @@ function storedThread(page) {
 }
 
 // Boční panel s chatem. Vlákno si pamatuje pro stránku (sessionStorage), „Nové“ začne znovu.
-export function AgentChat({ chat, page, context, examples }) {
+export function AgentChat({ chat, page, context, examples, actions, placeholder }) {
   const [threadId, setThreadIdState] = useState(() => storedThread(page));
   const setThreadId = useCallback((id) => {
     setThreadIdState(id);
@@ -257,6 +266,8 @@ export function AgentChat({ chat, page, context, examples }) {
       else sessionStorage.removeItem(`radar-chat-${page}`);
     } catch { /* bez úložiště jen v paměti */ }
   }, [page]);
+
+  useEffect(() => { if (chat.fresh) setThreadId(null); }, [chat.fresh, setThreadId]);
 
   useEffect(() => {
     if (!chat.isOpen) return undefined;
@@ -276,7 +287,7 @@ export function AgentChat({ chat, page, context, examples }) {
       {chat.isOpen || threadId ? (
         <ChatThread
           threadId={threadId} setThreadId={setThreadId} page={page} context={context}
-          examples={examples} seed={chat.seed}
+          examples={examples} seed={chat.seed} actions={actions} placeholder={placeholder}
         />
       ) : null}
     </aside>
