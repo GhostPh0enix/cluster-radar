@@ -31,6 +31,12 @@ function useRunDetail(id) {
   return run;
 }
 
+const SC_PROBLEM = {
+  service_exists: "Service neexistuje", endpoints_ready: "Bez endpointů", scrape_config_present: "Chybí monitor",
+  scrape_port_match: "Port nesedí", selected_by_prometheus: "Prometheus monitor nevybírá", target_active: "Target chybí",
+  target_healthy: "Target je down", series_present: "Nechodí data",
+};
+
 const CHECK_SHORT = {
   secret_present: "Secret chybí", secret_validity: "Certifikát neplatí", dns_resolve: "DNS", tls_match: "TLS nesedí",
   http_reachable: "HTTP neodpovídá", alert_present: "Chybí alert",
@@ -42,13 +48,17 @@ function Problems({ certRun, scrapeRun }) {
     if (t.status === "pass") continue;
     const bad = Object.entries(t.checks || {}).find(([, v]) => v === "fail" || v === "error") ||
       Object.entries(t.checks || {}).find(([, v]) => v === "warn");
-    items.push({ key: `c-${t.target.host}`, status: t.status, name: t.target.host, why: bad ? CHECK_SHORT[bad[0]] || bad[0] : "", to: "/moduly/certifikaty", icon: ShieldCheck });
+    const key = `c-${t.target.host}`;
+    if (items.some((i) => i.key === key)) continue; // host s více cíli (Ingress i Gateway) jen jednou
+    items.push({ key, status: t.status, name: t.target.host, why: bad ? CHECK_SHORT[bad[0]] || bad[0] : "", to: "/moduly/certifikaty", icon: ShieldCheck });
   }
   for (const s of scrapeRun?.result?.services || []) {
     if (s.status === "pass") continue;
     items.push({
-      key: `s-${s.namespace}/${s.service}`, status: s.status, name: `${s.namespace}/${s.service}`, why: "Metriky se nesbírají",
-      to: `/moduly/diagnostika-metrik?q=${encodeURIComponent(`Ze služby ${s.service} v namespace ${s.namespace} nechodí metriky. Proč?`)}`, icon: ScanSearch,
+      key: `s-${s.namespace}/${s.service}`, status: s.status, name: `${s.namespace}/${s.service}`,
+      why: SC_PROBLEM[s.first_problem] || "Metriky se nesbírají",
+      // Předvyplněný dotaz pro agenta (odešle až uživatel).
+      to: `/moduly/diagnostika-metrik?q=${encodeURIComponent(`Proč ${s.service} v namespace ${s.namespace} nedává metriky?`)}`, icon: ScanSearch,
     });
   }
   if (!certRun && !scrapeRun) return null;
@@ -118,7 +128,7 @@ export default function Home() {
           meta={scrape ? ago(scrape.started_at) : "Bez kontroly"}
         />
         <Tile
-          to={inv ? `/moduly/diagnostika-metrik?id=${inv.id}` : "/moduly/diagnostika-metrik"} icon={Bot} label="Agent"
+          to={inv ? `/moduly/diagnostika-metrik?thread=${inv.thread_id || inv.id}` : "/moduly/diagnostika-metrik"} icon={Bot} label="Agent"
           value={lastMeasure ? lastMeasure.summary.correct : null}
           unit={lastMeasure ? `/ ${lastMeasure.summary.evaluated} správně` : null}
           meta={inv ? `Naposledy: ${rootCauseLabel(inv.diagnosis?.root_cause)}` : "Bez dotazu"}

@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Bot, ChevronDown, ChevronRight, ListChecks, Loader2, Play, ScanSearch } from "lucide-react";
 
 import { api, pollUntilDone, useApi } from "../api.js";
+import { AgentChat, AskButton, useAgentChat } from "../chat.jsx";
+import { DEMO_SERVICES } from "../scenarios.js";
 import { Kpi, PageHead, RunPicker, StatusIcon, runSummary } from "../ui.jsx";
 
 // Spec 30: kontroly v pevném pořadí.
@@ -27,7 +29,10 @@ const SC_PROBLEM = {
   target_healthy: "Target je down",
   series_present: "Nechodí data",
 };
+// Výchozí seznam = demo prostředí (spec 32), měřicí sada S00–S10 jde vybrat čipem.
+const DEMO_LIST = DEMO_SERVICES.map((s) => s.id).join("\n");
 const SCENARIO_LIST = Array.from({ length: 11 }, (_, i) => `scn-${String(i).padStart(2, "0")}/podinfo`).join("\n");
+const DEFAULT_EXAMPLES = ["Proč checkout nedává metriky?", "Proč payments nedává metriky?"];
 
 function ServiceRows({ s, open, onToggle, onAsk }) {
   return (
@@ -76,7 +81,8 @@ export default function ScrapeCheck() {
   const navigate = useNavigate();
   const { data: runs, reload: reloadRuns } = useApi("/runs?module=scrape-check");
   const { data: status } = useApi("/status");
-  const [text, setText] = useState(SCENARIO_LIST);
+  const [text, setText] = useState(DEMO_LIST);
+  const chat = useAgentChat();
   const [editing, setEditing] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(null);
@@ -112,12 +118,18 @@ export default function ScrapeCheck() {
     }
   }
 
-  const ask = (s) => navigate(`/moduly/diagnostika-metrik?q=${encodeURIComponent(
+  // „Proč?“ jde dál na měřeného agenta scrape-investigator (spec 51) a rovnou se odešle.
+  const ask = (s) => navigate(`/moduly/diagnostika-metrik?agent=scrape-investigator&send=1&q=${encodeURIComponent(
     `Ze služby ${s.service} v namespace ${s.namespace} nechodí metriky. Proč?`)}`);
   const services = run?.result?.services || [];
   const count = (st) => services.filter((s) => st.includes(s.status)).length;
   const lines = text.split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).length;
   const noVerify = count(["error"]);
+  const failing = services.filter((s) => s.status !== "pass");
+  const context = {
+    services: services.slice(0, 30).map((s) => ({ service: `${s.namespace}/${s.service}`, status: s.status, problem: s.first_problem })),
+  };
+  const examples = failing.slice(0, 3).map((s) => `Proč ${s.service} nedává metriky?`);
 
   return (
     <>
@@ -125,6 +137,7 @@ export default function ScrapeCheck() {
         title="Sběr metrik"
         info="Porovná seznam služeb, ze kterých mají chodit metriky, se skutečným stavem v Prometheu. Kontroly jdou zleva doprava (Service → … → data), první červená je příčina. „Proč?“ pošle službu AI agentovi. Bez AI."
       >
+        <AskButton onClick={() => chat.open()} />
         <button className={`btn ${editing ? "on" : ""}`} onClick={() => setEditing(!editing)}>
           <ListChecks /> Služby ({lines})
         </button>
@@ -146,7 +159,8 @@ export default function ScrapeCheck() {
             placeholder="namespace/service (na řádek, nebo CSV namespace,service; max 50)" aria-label="Služby"
           />
           <div className="chips">
-            <button className="chip" onClick={() => setText(SCENARIO_LIST)}>Scénáře S00–S10</button>
+            <button className="chip" onClick={() => setText(DEMO_LIST)}>Demo prostředí</button>
+            <button className="chip" onClick={() => setText(SCENARIO_LIST)}>Měřicí sada S00–S10</button>
             <button className="chip" onClick={() => setText("")}>Vymazat</button>
           </div>
         </div>
@@ -184,6 +198,8 @@ export default function ScrapeCheck() {
           <div className="empty"><ScanSearch /><div>{runs ? "Zatím bez kontroly." : "Načítám…"}</div></div>
         )}
       </div>
+
+      <AgentChat chat={chat} page="metriky" context={context} examples={examples.length ? examples : DEFAULT_EXAMPLES} />
     </>
   );
 }

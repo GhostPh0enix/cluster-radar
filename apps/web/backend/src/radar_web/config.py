@@ -16,6 +16,7 @@ class Settings:
     cert_check_url: str
     cert_check_timeout_s: float
     a2a_url: str
+    radar_a2a_url: str
     scrape_check_url: str
     chaos_check_url: str
     scrape_check_timeout_s: float
@@ -38,6 +39,11 @@ class Settings:
             a2a_url=os.environ.get(
                 "KAGENT_A2A_URL",
                 "http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator",
+            ),
+            # Agent radar (spec 42): chat na stránkách webu (spec 51).
+            radar_a2a_url=os.environ.get(
+                "KAGENT_RADAR_A2A_URL",
+                "http://kagent-controller.kagent.svc:8083/api/a2a/kagent/radar",
             ),
             agent_timeout_s=float(os.environ.get("AGENT_TIMEOUT_S", "400")),
             scrape_check_url=os.environ.get("SCRAPE_CHECK_URL", "http://scrape-check.cluster-radar.svc:8080"),

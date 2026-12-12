@@ -1,6 +1,8 @@
 # web
 
-Webové rozhraní Cluster Radaru (spec 50): Přehled, modul Certifikáty, modul Diagnostika metrik (AI agent), Nastavení.
+Webové rozhraní Cluster Radaru (spec 50, 51): Přehled, Certifikáty (sledované domény), Metriky, Agent (chat),
+Porucha, Scénáře, Nastavení. Na Certifikátech, Metrikách a Poruše otevře „Zeptat se“ boční chat s agentem `radar`
+(spec 42) s kontextem stránky.
 Jeden image: FastAPI vrací API na `/api/*` a sestavený React frontend na `/`. Vše je za HTTP Basic.
 
 | Adresář | Co |
@@ -18,15 +20,21 @@ Kubernetes, vpravo půlka radaru.
 
 | Endpoint | Co dělá |
 |---|---|
-| `POST /api/runs/cert-check` | Spustí cert-check (`POST /api/v1/run`) na pozadí, vrátí `run_id` |
+| `GET /api/cert/hosts` | `{"watched": [...], "discovered": [{"host", "kind", "namespace", "name", "watched"}], "discovery_error"}` (discovered z cert-check `GET /api/v1/targets`) |
+| `POST /api/cert/hosts` `{"hosts": [...], "source": "manual\|discovered"}` | Přidá sledované domény (normalizuje `https://…/`, port `:8443`; neplatné jméno = 422) |
+| `DELETE /api/cert/hosts/{host}` | Přestane doménu sledovat |
+| `POST /api/runs/cert-check` | Zkontroluje sledované domény na pozadí, vrátí `run_id` (bez sledovaných 409). Hosty v clusteru přes cert-check `POST /api/v1/run {"hosts"}`, ostatní přes `POST /api/v1/check-host`; výsledek `findings[]` + `targets[]` s `certificate` |
 | `GET /api/runs?module=cert-check`, `GET /api/runs/{id}` | Historie a detail běhu (doplněné `targets[]` podle spec 01) |
+| `POST /api/chat` `{"page", "context", "message", "thread_id", "agent"}` | Dotaz do chatu, vrátí `{"id", "thread_id"}`. `page` = `certifikaty\|metriky\|porucha\|agent`, `agent` = `radar` (výchozí) nebo `scrape-investigator` („Proč?“ ve Sběru metrik). Agentovi jde `[kontext]` + `[dotaz]` (spec 42), navazující dotaz se stejným A2A `contextId` |
+| `GET /api/chat/{id}` | Zpráva: jako `GET /api/investigations/{id}` + `thread_id`, `page`, `context`, `steps` (průběžné kroky) |
+| `GET /api/chat?thread_id=…`, `GET /api/chat` | Zprávy vlákna, bez parametru seznam vláken (historie na stránce Agent) |
 | `POST /api/investigations` `{"question": "..."}` | Pošle dotaz agentovi přes A2A (`message/send`) na pozadí, vrátí `id` |
-| `GET /api/investigations`, `GET /api/investigations/{id}` | Stav, odpověď, diagnóza JSON (poslední blok ```json) |
+| `GET /api/investigations`, `GET /api/investigations/{id}` | Stav, odpověď, diagnóza JSON (poslední blok ```json). Chaty jsou ve stejné tabulce (`page`, `thread_id`, `context_json`, `agent`) |
 | `POST /api/runs/scrape-check` `{"services": "ns/svc
 …"}` | Kontrola sběru metrik pro seznam služeb: pro každou volá scrape-check `POST /api/v1/check` (spec 30). Demo režim vrací výsledky podle tabulky ve spec 30. |
 | `GET /api/overview` | Data pro Přehled (poslední kontrola, poslední diagnóza, aktivita) |
-| `GET /api/status` | Dostupnost cert-check a agenta |
-| `GET/PUT /api/settings` | Model agenta (zatím jen evidence), interval kontroly, práh expirace |
+| `GET /api/status` | Dostupnost cert-check, agentů (`agent` = scrape-investigator, `radar`), scrape-check, chaos-check |
+| `GET/PUT /api/settings` | Model agenta (zatím jen evidence), interval plánované kontroly sledovaných domén (0 = vypnuto), práh expirace |
 | `GET /healthz` | Bez přihlášení (sondy) |
 | `/api/docs` | OpenAPI |
 
@@ -40,11 +48,12 @@ UI se na běžící úlohy ptá každé 3 s.
 | `CERT_CHECK_URL` | `http://cert-check.cluster-radar.svc:8080` | |
 | `CERT_CHECK_TIMEOUT_S` | `60` | |
 | `SCRAPE_CHECK_URL` | `http://scrape-check.cluster-radar.svc:8080` | |
-| `KAGENT_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator` | |
+| `KAGENT_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator` | Měřený agent: měření, „Proč?“ ve Sběru metrik |
+| `KAGENT_RADAR_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/radar` | Agent `radar` pro chat (spec 42, 51) |
 | `AGENT_TIMEOUT_S` | `400` | |
 | `DB_PATH` | `./radar.db` | |
 | `STATIC_DIR` | `src/radar_web/static` | Sestavený frontend (v image `/app/static`). |
-| `RADAR_DEMO` | `0` | `1` = nevolá cert-check ani agenta, vrací ukázková data a naplní prázdnou DB. |
+| `RADAR_DEMO` | `0` | `1` = nevolá cert-check ani agenty, vrací ukázková data demo prostředí (spec 32: `shop/storefront`, `checkout/checkout`, `*.gphoenix.eu`) a naplní prázdnou DB. Chat odpovídá podle klíčových slov (6 dotazů ze spec 42 a další služby a domény). Sledované domény začínají prázdné. |
 
 ## Lokálně
 
@@ -74,8 +83,13 @@ default-deny, je potřeba povolit provoz z `cluster-radar/web-backend`.
 
 ## Co zatím chybí
 
-- Model v Nastavení je jen evidence (agenta spravuje ArgoCD z Gitu). Interval kontroly se zatím nepropisuje do cert-check.
-- Plánované kontroly dělá cert-check sám (`CERT_CHECK_INTERVAL_S`), web vidí jen běhy spuštěné přes web.
+- Model v Nastavení je jen evidence (agenta spravuje ArgoCD z Gitu).
+- Plánovanou kontrolu sledovaných domén spouští web (interval z Nastavení, kontrola každou minutu, první po startu
+  až za minutu). Vlastní plánovač cert-check (`CERT_CHECK_INTERVAL_S`) kontroluje dál celý cluster, web jeho běhy nevidí.
+- Průběžné kroky agenta v chatu jsou jen v demo režimu; proti clusteru web volá `message/send` a kroky ukáže až
+  s odpovědí (streamování `message/stream` zatím ne).
+- U hostu v clusteru je certifikát v detailu, jen když ho cert-check vrátí v `targets[].certificate` běhu
+  `POST /api/v1/run` (check-host ho vrací vždy).
 
 ## Měření agenta z webu
 

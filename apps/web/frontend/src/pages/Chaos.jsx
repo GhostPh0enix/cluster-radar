@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 
 import { api, useApi } from "../api.js";
+import { AgentChat, AskButton, useAgentChat } from "../chat.jsx";
 import { fmtTime } from "../format.js";
 import { PageHead, RunPicker, StatusIcon } from "../ui.jsx";
 
@@ -124,6 +125,7 @@ export default function Chaos() {
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
+  const chat = useAgentChat();
 
   useEffect(() => {
     if (!selectedId && runs?.length) setSelectedId(runs[0].id);
@@ -147,6 +149,15 @@ export default function Chaos() {
   }, [selectedId, reload]);
 
   const busy = runs?.some((r) => r.status === "running");
+  // Kontext pro agenta: vybraný běh (scénář, výsledek, očekávaný alert).
+  const st = run ? run.live || run.result || {} : null;
+  const context = st ? {
+    scenario: st.scenario?.id, title: st.scenario?.title, kind: st.scenario?.kind, alert: st.scenario?.expected_alert,
+    status: run.status, result: st.result ?? null, matches_expectation: st.matches_expectation ?? null,
+  } : { scenarios: (scenarios || []).map((s) => s.id) };
+  const examples = st?.result === "fail"
+    ? [`Proč u ${st.scenario?.id || "testu"} nepřišel alert?`, "Všimneme si, když spadne aplikace?"]
+    : ["Všimneme si, když spadne aplikace?", "Proč nepřišel alert u K4?"];
 
   async function start(s) {
     const ok = window.confirm(
@@ -167,6 +178,7 @@ export default function Chaos() {
         title="Porucha"
         info="Vyvolá řízený výpadek testovací služby scn-chaos/podinfo (Chaos Mesh) a ověří, že přišel očekávaný alert a služba se obnovila. Některé scénáře záměrně ukazují slepé místo, kde alert chybí. Celý běh trvá 6–8 min."
       >
+        <AskButton onClick={() => chat.open()} />
         <RunPicker
           runs={runs} selectedId={selectedId} onSelect={setSelectedId}
           describe={(r) => `${r.scenario || "…"} · ${r.status === "running" ? "běží" : r.result_status === "pass" ? "alert přišel" : r.result_status === "fail" ? "slepé místo" : "chyba"}`}
@@ -198,6 +210,8 @@ export default function Chaos() {
       </div>
 
       {run ? <RunDetail run={run} /> : <div className="card empty"><Flame /><div>Zatím žádný běh.</div></div>}
+
+      <AgentChat chat={chat} page="porucha" context={context} examples={examples} />
     </>
   );
 }

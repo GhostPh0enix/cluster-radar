@@ -65,17 +65,34 @@ CREATE TABLE IF NOT EXISTS measurement_rows (
     error TEXT,
     PRIMARY KEY (measurement_id, seq)
 );
+CREATE TABLE IF NOT EXISTS watched_hosts (
+    host TEXT PRIMARY KEY,
+    port INTEGER NOT NULL DEFAULT 443,
+    source TEXT NOT NULL,            -- manual | discovered
+    added_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 """
 
-JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios"}
+JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios", "steps", "context_json"}
 
 # Sloupce přidané po první verzi (DB na PVC už existuje): doplní se přes ALTER TABLE.
 MIGRATIONS = {
-    "investigations": {"input_tokens": "INTEGER", "output_tokens": "INTEGER", "measurement_id": "TEXT"},
+    "investigations": {
+        "input_tokens": "INTEGER",
+        "output_tokens": "INTEGER",
+        "measurement_id": "TEXT",
+        # chat (spec 51)
+        "page": "TEXT",              # certifikaty | metriky | porucha | agent
+        "thread_id": "TEXT",
+        "context_json": "TEXT",      # kontext stránky, který šel agentovi
+        "agent": "TEXT",             # radar | scrape-investigator (NULL = scrape-investigator, starší záznamy)
+        "a2a_context_id": "TEXT",    # contextId z odpovědi A2A, navazující dotaz ho posílá
+        "steps": "TEXT",             # průběžné kroky během běhu (JSON)
+    },
     "runs": {"external_id": "TEXT"},
 }
 
@@ -100,6 +117,8 @@ class Database:
                 for name, kind in columns.items():
                     if name not in existing:
                         self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+            # Index až po migraci (sloupec ve staré DB vzniká přes ALTER TABLE).
+            self._conn.execute("CREATE INDEX IF NOT EXISTS investigations_thread ON investigations (thread_id)")
             self._conn.commit()
 
     # ------------------------------------------------------------------ pomocné
@@ -165,13 +184,28 @@ class Database:
     # ------------------------------------------------------------------ vyšetřování
 
     def create_investigation(
-        self, inv_id: str, question: str, model: str | None, measurement_id: str | None = None
+        self,
+        inv_id: str,
+        question: str,
+        model: str | None,
+        measurement_id: str | None = None,
+        *,
+        agent: str | None = "scrape-investigator",
+        page: str | None = None,
+        thread_id: str | None = None,
+        context: dict | None = None,
     ) -> None:
         self._exec(
-            "INSERT INTO investigations (id, question, status, created_at, model, measurement_id) "
-            "VALUES (?, ?, 'running', ?, ?, ?)",
-            (inv_id, question, now_iso(), model, measurement_id),
+            "INSERT INTO investigations (id, question, status, created_at, model, measurement_id, "
+            "agent, page, thread_id, context_json) VALUES (?, ?, 'running', ?, ?, ?, ?, ?, ?, ?)",
+            (
+                inv_id, question, now_iso(), model, measurement_id, agent, page, thread_id,
+                json.dumps(context, ensure_ascii=False) if context is not None else None,
+            ),
         )
+
+    def set_investigation_steps(self, inv_id: str, steps: list[dict[str, Any]]) -> None:
+        self._exec("UPDATE investigations SET steps = ? WHERE id = ?", (json.dumps(steps, ensure_ascii=False), inv_id))
 
     def finish_investigation(
         self,
@@ -183,11 +217,13 @@ class Database:
         duration_s: float | None = None,
         input_tokens: int | None = None,
         output_tokens: int | None = None,
+        a2a_context_id: str | None = None,
         error: str | None = None,
     ) -> None:
         self._exec(
             "UPDATE investigations SET status = ?, finished_at = ?, answer = ?, diagnosis = ?, "
-            "tool_calls = ?, duration_s = ?, input_tokens = ?, output_tokens = ?, error = ? WHERE id = ?",
+            "tool_calls = ?, duration_s = ?, input_tokens = ?, output_tokens = ?, "
+            "a2a_context_id = COALESCE(?, a2a_context_id), error = ? WHERE id = ?",
             (
                 "error" if error else "done",
                 now_iso(),
@@ -197,6 +233,7 @@ class Database:
                 duration_s,
                 input_tokens,
                 output_tokens,
+                a2a_context_id,
                 error,
                 inv_id,
             ),
@@ -205,10 +242,73 @@ class Database:
     def list_investigations(self, limit: int = 50, include_measurements: bool = False) -> list[dict[str, Any]]:
         where = "" if include_measurements else "WHERE measurement_id IS NULL "
         return self._all(
-            "SELECT id, question, status, created_at, finished_at, model, diagnosis, tool_calls, duration_s, error "
-            f"FROM investigations {where}ORDER BY created_at DESC LIMIT ?",
+            "SELECT id, question, status, created_at, finished_at, model, diagnosis, tool_calls, duration_s, error, "
+            f"page, thread_id, agent FROM investigations {where}ORDER BY created_at DESC LIMIT ?",
             (limit,),
         )
+
+    # ------------------------------------------------------------------ chat (vlákna nad investigations)
+
+    def thread_messages(self, thread_id: str) -> list[dict[str, Any]]:
+        """Zprávy vlákna. Starší vyšetřování bez thread_id tvoří vlákno samo (thread_id = jeho id)."""
+        return self._all(
+            "SELECT * FROM investigations WHERE measurement_id IS NULL AND (thread_id = ? OR (thread_id IS NULL AND id = ?)) "
+            "ORDER BY created_at, rowid",
+            (thread_id, thread_id),
+        )
+
+    def list_threads(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = self._all(
+            "SELECT id, question, status, created_at, diagnosis, error, page, thread_id, agent "
+            "FROM investigations WHERE measurement_id IS NULL ORDER BY created_at, rowid"
+        )
+        threads: dict[str, dict[str, Any]] = {}
+        for seq, r in enumerate(rows):
+            tid = r["thread_id"] or r["id"]
+            t = threads.get(tid)
+            if t is None:
+                t = threads[tid] = {
+                    "thread_id": tid, "title": r["question"], "page": r["page"],
+                    "agent": r["agent"] or "scrape-investigator", "created_at": r["created_at"], "messages": 0,
+                }
+            diagnosis = r["diagnosis"] or {}
+            t.update(
+                updated_at=r["created_at"], status=r["status"], messages=t["messages"] + 1,
+                root_cause=diagnosis.get("root_cause"), confidence=diagnosis.get("confidence"),
+                topic=diagnosis.get("topic"), last_id=r["id"], _seq=seq,
+            )
+        out = sorted(threads.values(), key=lambda t: (t["updated_at"], t["_seq"]), reverse=True)[:limit]
+        for t in out:
+            del t["_seq"]
+        return out
+
+    # ------------------------------------------------------------------ sledované domény (spec 51)
+
+    def list_watched(self) -> list[dict[str, Any]]:
+        return self._all("SELECT host, port, source, added_at FROM watched_hosts ORDER BY host")
+
+    def add_watched(self, hosts: list[tuple[str, int]], source: str) -> int:
+        with self._lock:
+            before = self._conn.total_changes
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO watched_hosts (host, port, source, added_at) VALUES (?, ?, ?, ?)",
+                [(h, p, source, now_iso()) for h, p in hosts],
+            )
+            self._conn.commit()
+            return self._conn.total_changes - before
+
+    def remove_watched(self, host: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM watched_hosts WHERE host = ?", (host,))
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def last_run_at(self, module: str, trigger: str) -> str | None:
+        row = self._one(
+            "SELECT started_at FROM runs WHERE module = ? AND trigger = ? ORDER BY started_at DESC LIMIT 1",
+            (module, trigger),
+        )
+        return row["started_at"] if row else None
 
     # ------------------------------------------------------------------ měření agenta
 
