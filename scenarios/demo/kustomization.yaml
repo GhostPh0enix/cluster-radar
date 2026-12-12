@@ -9,4 +9,5 @@ resources:
   - services/payments
   - services/search
   - services/notifications
+  - certs
   - grafana

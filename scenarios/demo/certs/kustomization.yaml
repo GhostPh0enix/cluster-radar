@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Domény demo prostředí (spec 32, vzory C00–C07): Certificate, interní CA, HTTPRoute, Ingressy.
+# Bez `namespace:`: objekty jsou v shop a logging (namespace mají v manifestech).
+# Namespace shop a Service storefront/inventory jsou v ../services/shop.
+resources:
+  - certificates.yaml
+  - internal-ca.yaml
+  - routes.yaml
+  - ingresses.yaml
+  - logging.yaml
+
+configMapGenerator:
+  - name: internal-ca-script
+    namespace: shop
+    files:
+      - gen_certs.py

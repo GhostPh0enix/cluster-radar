@@ -1,0 +1,61 @@
+# Ingressy jen jako „deklarace“ TLS hostu (v clusteru není ingress controller, provoz jde přes Gateway radar).
+# cert-check z nich bere cíle (spec 20: spec.tls[].hosts + secretName) a kontroluje veřejnou adresu hostu.
+# Vzor scenarios/C-cert-check/ingresses.yaml. Bez controlleru nemají status.loadBalancer, ArgoCD je ukazuje jako
+# Progressing, proto poslední sync wave (2). Bez anotace cert-manager.io/cluster-issuer: cert-manager k nim
+# nesmí sám vytvořit Certificate (admin-tls má chybět).
+
+# C04: Ingress loki-ingest tvrdí, že logs.gphoenix.eu používá certifikát logs-tls (Let's Encrypt, platný, host v SAN),
+# ale Gateway na tomto hostu vrací shop-tls (listener https-logs). tls_match = fail.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  name: loki-ingest
+  namespace: logging
+spec:
+  tls:
+    - hosts: [logs.gphoenix.eu]
+      secretName: logs-tls
+  rules:
+    - host: logs.gphoenix.eu
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: loki-gateway, port: {number: 80}}}}
+---
+# C06: administrace obchodu. Secret admin-tls neexistuje, host nemá listener na Gateway.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  name: admin
+  namespace: shop
+spec:
+  tls:
+    - hosts: [admin.gphoenix.eu]
+      secretName: admin-tls
+  rules:
+    - host: admin.gphoenix.eu
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: storefront, port: {number: 9898}}}}
+---
+# C07: interní metriky. Host metrics.internal.gphoenix.eu nemá DNS záznam (jen interní DNS, které neexistuje).
+# Secret internal-metrics-tls vytváří interní CA (internal-ca.yaml).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  name: internal-metrics
+  namespace: shop
+spec:
+  tls:
+    - hosts: [metrics.internal.gphoenix.eu]
+      secretName: internal-metrics-tls
+  rules:
+    - host: metrics.internal.gphoenix.eu
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: storefront, port: {number: 9898}}}}

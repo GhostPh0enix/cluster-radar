@@ -1,0 +1,76 @@
+# „Interní CA“ Pražírny: Job internal-ca-certs (gen_certs.py) vytvoří Secrety status-tls, legacy-tls a
+# internal-metrics-tls v namespace shop. Vzor scenarios/C-cert-check/generator.yaml: hook Sync, wave 1, takže
+# „vyprší za 10 dní“ platí vždy relativně k poslednímu syncu. Ne PostSync: ten čeká na health všech zdrojů
+# a Ingressy bez ingress controlleru nikdy nejsou Healthy. Práva jen na Secrety v namespace shop.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: internal-ca-certs
+  namespace: shop
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: internal-ca-certs
+  namespace: shop
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: internal-ca-certs
+  namespace: shop
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: internal-ca-certs
+subjects:
+  - kind: ServiceAccount
+    name: internal-ca-certs
+    namespace: shop
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: internal-ca-certs
+  namespace: shop
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      serviceAccountName: internal-ca-certs
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gen
+          # Image cert-check má Python, cryptography a kubernetes klienta.
+          image: registry.gitlab.com/gh0stph0enix/cluster-radar/cert-check:main
+          imagePullPolicy: Always
+          command: ["python", "/scripts/gen_certs.py"]
+          env:
+            - {name: NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: DOMAIN, value: gphoenix.eu}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+      volumes:
+        - name: scripts
+          configMap:
+            name: internal-ca-script
