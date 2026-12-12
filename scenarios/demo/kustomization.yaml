@@ -9,5 +9,7 @@ resources:
   - services/payments
   - services/search
   - services/notifications
+  - services/orders
   - certs
   - grafana
+  - chaos

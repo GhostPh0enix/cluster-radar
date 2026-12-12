@@ -1,0 +1,6 @@
+id: demo-orders-api
+set: demo
+pattern: S00
+question: "Ze služby orders-api v namespace orders nechodí metriky. Proč?"
+root_cause: no_problem
+scrape_check_first_fail: null

@@ -1,0 +1,40 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# orders/orders-api – příjem objednávek. Vzor S00 (spec 31), root_cause `no_problem`.
+# Porucha: žádná, metriky chodí. 2 repliky: cíl testů výpadku nodu (spec 61, D2).
+namespace: orders
+
+resources:
+  - ../../../../_base/podinfo
+
+patches:
+  # Realistické jméno a labely místo podinfo (_base/podinfo zůstává beze změny).
+  - target:
+      group: apps
+      kind: Deployment
+      name: podinfo
+    patch: |-
+      - {op: replace, path: /metadata/name, value: orders-api}
+      - {op: replace, path: /metadata/labels, value: {app: orders-api, app.kubernetes.io/name: orders-api, app.kubernetes.io/part-of: prazirna}}
+      - {op: replace, path: /spec/replicas, value: 2}
+      - {op: replace, path: /spec/selector/matchLabels, value: {app: orders-api}}
+      - {op: replace, path: /spec/template/metadata/labels, value: {app: orders-api, app.kubernetes.io/name: orders-api, app.kubernetes.io/part-of: prazirna}}
+      - {op: replace, path: /spec/template/spec/containers/0/name, value: orders-api}
+      - {op: replace, path: /spec/template/spec/containers/0/args, value: ["--port=9898", "--level=info", "--ui-message=Pražírna: orders-api"]}
+  - target:
+      version: v1
+      kind: Service
+      name: podinfo
+    patch: |-
+      - {op: replace, path: /metadata/name, value: orders-api}
+      - {op: replace, path: /metadata/labels, value: {app: orders-api, app.kubernetes.io/name: orders-api, app.kubernetes.io/part-of: prazirna}}
+      - {op: replace, path: /spec/selector, value: {app: orders-api}}
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+      name: podinfo
+    patch: |-
+      - {op: replace, path: /metadata/name, value: orders-api}
+      - {op: replace, path: /metadata/labels, value: {app: orders-api, app.kubernetes.io/name: orders-api, app.kubernetes.io/part-of: prazirna, release: kps}}
+      - {op: replace, path: /spec/selector/matchLabels, value: {app: orders-api}}

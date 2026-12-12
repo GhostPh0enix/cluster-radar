@@ -1,0 +1,55 @@
+# Builtin scénáře řízené poruchy v demo prostředí (spec 61, schéma v2). chaos-check čte klíč scenarios.yaml
+# z ConfigMap s labelem cluster-radar/chaos-scenarios=true. Pody = Service.spec.selector cílových služeb.
+scenarios:
+  - id: D1
+    title: Výpadek storefront
+    description: PodChaos pod-failure, web obchodu 2 minuty neběží. Čekáme alert PrazirnaServiceDown.
+    kind: PodChaos
+    duration: 2m
+    target:
+      namespace: shop
+      services: [storefront]
+    spec:
+      action: pod-failure
+      mode: all
+    expected_alert: PrazirnaServiceDown
+    expected_alert_labels: {namespace: shop, service: storefront}
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: pass
+    source: builtin
+  - id: D2
+    title: Výpadek workeru se službami orders
+    description: Simulovaný výpadek nodu (cordon a pod-failure všech podů na nodu) s nejvíc pody orders-api a order-worker.
+    kind: NodeFailure
+    duration: 3m
+    target:
+      namespace: orders
+      services: [orders-api, order-worker]
+      node: auto
+    expected_alert: PrazirnaServiceDown
+    expected_alert_labels: {namespace: orders}
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: pass
+    source: builtin
+  - id: D3
+    title: Přetížené CPU orders-api
+    description: StressChaos CPU 100 % na orders-api. Pravidlo na saturaci CPU chybí, alert nepřijde (slepé místo).
+    kind: StressChaos
+    duration: 3m
+    target:
+      namespace: orders
+      services: [orders-api]
+    spec:
+      mode: all
+      stressors:
+        cpu:
+          workers: 2
+          load: 100
+    expected_alert: PrazirnaCpuSaturated
+    expected_alert_labels: {namespace: orders, service: orders-api}
+    alert_timeout_s: 180
+    recovery_timeout_s: 300
+    expected_result: fail
+    source: builtin

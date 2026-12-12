@@ -1,0 +1,31 @@
+# Alerty Pražírny (spec 61). Prometheus (kps) vybírá pravidla s labelem release: kps.
+# Záměrně tu NENÍ pravidlo na saturaci CPU (PrazirnaCpuSaturated): scénář D3 ukazuje slepé místo.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: prazirna-alerts
+  labels:
+    release: kps
+    app.kubernetes.io/part-of: prazirna
+spec:
+  groups:
+    - name: prazirna
+      rules:
+        - alert: PrazirnaServiceDown
+          # Deployment bez dostupných replik (jméno Deploymentu = jméno Service), nebo target služby je down.
+          # up == 0 po podech: výpadek nodu s jednou ze dvou replik se také projeví (D2).
+          expr: |
+            max by (namespace, service) (
+              label_replace(
+                kube_deployment_status_replicas_available{namespace=~"shop|orders"},
+                "service", "$1", "deployment", "(.+)"
+              )
+            ) == 0
+            or
+            max by (namespace, service, pod) (up{namespace=~"shop|orders"}) == 0
+          for: 30s
+          labels:
+            severity: warning
+            cluster_radar: chaos
+          annotations:
+            summary: "Služba {{ $labels.namespace }}/{{ $labels.service }} neběží nebo z ní Prometheus nesbírá metriky."
