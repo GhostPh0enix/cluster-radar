@@ -104,11 +104,11 @@ DEMO_HOSTS: list[dict[str, Any]] = [
          "http_reachable": ("fail", "Spojení selhalo: connection reset (host nemá listener)."),
          "alert_present": ("warn", "Bez certifikátu nejde ověřit alert pro tento host."),
      }},
-    {"host": "metrics.internal.gphoenix.eu", "target": ("Ingress", "monitoring", "prometheus-internal"),
+    {"host": "metrics.prazirna.internal", "target": ("Ingress", "monitoring", "prometheus-internal"),
      "secret": "metrics-internal-tls",
-     "cert": lambda: certificate("metrics.internal.gphoenix.eu", ["metrics.internal.gphoenix.eu"], 52, source="secret"),
+     "cert": lambda: certificate("metrics.prazirna.internal", ["metrics.prazirna.internal"], 52, source="secret"),
      "checks": {
-         "dns_resolve": ("fail", "metrics.internal.gphoenix.eu: NXDOMAIN (záznam neexistuje)."),
+         "dns_resolve": ("fail", "metrics.prazirna.internal: NXDOMAIN (záznam neexistuje)."),
          "tls_match": ("skip", SKIP),
          "http_reachable": ("skip", SKIP),
      }},
@@ -379,11 +379,11 @@ def _hosts_kb() -> dict[str, dict[str, Any]]:
              _step("k8s_get_events", "cert-manager: žádný Certificate pro admin-tls")],
             [{"source": "cert-check", "query": "check-host admin.gphoenix.eu", "result": "secret_present: fail"}],
         ),
-        "metrics.internal.gphoenix.eu": _cert(
-            "metrics.internal.gphoenix.eu", "dns_unresolvable", "metrics.internal.gphoenix.eu nemá DNS záznam (NXDOMAIN).",
+        "metrics.prazirna.internal": _cert(
+            "metrics.prazirna.internal", "dns_unresolvable", "metrics.prazirna.internal nemá DNS záznam (NXDOMAIN).",
             "Přidat A záznam na 78.128.235.166, nebo host z Ingressu odebrat.",
             [_step("cert_check_host", "DNS: NXDOMAIN, další kontroly přeskočeny")],
-            [{"source": "dns", "query": "A metrics.internal.gphoenix.eu", "result": "NXDOMAIN"}],
+            [{"source": "dns", "query": "A metrics.prazirna.internal", "result": "NXDOMAIN"}],
         ),
         "shop.gphoenix.eu": _cert(
             "shop.gphoenix.eu", "no_problem", "shop.gphoenix.eu je v pořádku: Let's Encrypt, 79 dní, HTTP 200.",

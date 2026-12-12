@@ -35,7 +35,7 @@ export const DEMO_HOSTS = [
   host("logs.gphoenix.eu", "Ingress loki-ingest", "Secret platí, Gateway vrací jiný certifikát.", "fail", "served_cert_mismatch", "C04"),
   host("api.gphoenix.eu", "Gateway → shop/inventory", "Certifikát v pořádku, HTTP 503.", "fail", "backend_unavailable", "C05"),
   host("admin.gphoenix.eu", "Ingress", "Secret admin-tls neexistuje.", "fail", "secret_missing", "C06"),
-  host("metrics.internal.gphoenix.eu", "Ingress", "Host bez DNS záznamu.", "fail", "dns_unresolvable", "C07"),
+  host("metrics.prazirna.internal", "Ingress", "Host bez DNS záznamu.", "fail", "dns_unresolvable", "C07"),
 ];
 
 export const METRIC_SCENARIOS = [
