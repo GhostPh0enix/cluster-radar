@@ -1,0 +1,6 @@
+id: demo-checkout
+set: demo
+pattern: S07
+question: "Ze služby checkout v namespace checkout nechodí metriky. Proč?"
+root_cause: network_policy_drop
+scrape_check_first_fail: SC7

@@ -1,0 +1,41 @@
+# Kyverno 1.20 už nepřijímá kyverno.io/v1 ClusterPolicy (jen čtení/mazání), proto GeneratingPolicy (CEL), stejně jako S08.
+# PCI DSS: každý namespace s labelem compliance=pci dostane default-deny ingress NetworkPolicy.
+# Výjimku pro Prometheus nikdo nepřidal, proto z payments nechodí metriky.
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
+metadata:
+  name: pci-default-deny
+  annotations:
+    policies.kyverno.io/title: PCI default deny
+    policies.kyverno.io/description: >-
+      Vytvoří default-deny ingress NetworkPolicy v namespace s labelem compliance=pci (PCI DSS, segmentace sítě).
+spec:
+  evaluation:
+    generateExisting:
+      enabled: true
+    synchronize:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["namespaces"]
+    objectSelector:
+      matchLabels:
+        compliance: pci
+  variables:
+    - name: nsName
+      expression: "object.metadata.name"
+    - name: downstream
+      expression: >-
+        [
+          {
+            "kind": dyn("NetworkPolicy"),
+            "apiVersion": dyn("networking.k8s.io/v1"),
+            "metadata": dyn({"name": "default-deny-ingress"}),
+            "spec": dyn({"podSelector": dyn({}), "policyTypes": dyn(["Ingress"])})
+          }
+        ]
+  generate:
+    - expression: generator.Apply(variables.nsName, variables.downstream)

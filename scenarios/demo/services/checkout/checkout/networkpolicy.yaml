@@ -1,0 +1,20 @@
+# Objednávky smí volat jen web obchodu (namespace shop). Na Prometheus (namespace monitoring) se zapomnělo,
+# scrape na 9898 je zahozen (vzor S07).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-shop
+spec:
+  podSelector:
+    matchLabels:
+      app: checkout
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shop
+      ports:
+        - port: 9898
+          protocol: TCP

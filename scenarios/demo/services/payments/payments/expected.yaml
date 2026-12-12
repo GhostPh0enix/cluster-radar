@@ -1,0 +1,6 @@
+id: demo-payments
+set: demo
+pattern: S08
+question: "Ze služby payments v namespace payments nechodí metriky. Proč?"
+root_cause: kyverno_policy
+scrape_check_first_fail: SC7

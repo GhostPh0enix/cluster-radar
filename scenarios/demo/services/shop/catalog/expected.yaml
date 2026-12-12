@@ -1,0 +1,6 @@
+id: demo-catalog
+set: demo
+pattern: S01
+question: "Ze služby catalog v namespace shop nechodí metriky. Proč?"
+root_cause: no_scrape_config
+scrape_check_first_fail: SC3

@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Namespace shop: web obchodu a služby kolem něj. Namespace nastavuje každá služba ve svém adresáři.
+resources:
+  - namespace.yaml
+  - storefront
+  - catalog
+  - reviews
+  - cart
+  - recommendations
+  - inventory

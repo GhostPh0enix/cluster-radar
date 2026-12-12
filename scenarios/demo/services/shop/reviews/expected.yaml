@@ -1,0 +1,6 @@
+id: demo-reviews
+set: demo
+pattern: S02
+question: "Ze služby reviews v namespace shop nechodí metriky. Proč?"
+root_cause: monitor_selector_mismatch
+scrape_check_first_fail: SC3

@@ -1,0 +1,6 @@
+id: demo-inventory
+set: demo
+pattern: S10
+question: "Ze služby inventory v namespace shop nechodí metriky. Proč?"
+root_cause: no_endpoints
+scrape_check_first_fail: SC2

@@ -1,0 +1,6 @@
+id: demo-indexer
+set: demo
+pattern: S06
+question: "Ze služby indexer v namespace search nechodí metriky. Proč?"
+root_cause: app_not_exposing_metrics
+scrape_check_first_fail: SC7

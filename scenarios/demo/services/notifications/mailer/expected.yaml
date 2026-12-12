@@ -1,0 +1,6 @@
+id: demo-mailer
+set: demo
+pattern: S04
+question: "Ze služby mailer v namespace notifications nechodí metriky. Proč?"
+root_cause: monitor_not_selected_by_prometheus
+scrape_check_first_fail: SC5

@@ -1,0 +1,47 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# search/search-api – vyhledávání. Vzor S05 (spec 31), root_cause `wrong_metrics_path`.
+# Porucha: monitor má `path: /metric`, aplikace vrací 404.
+namespace: search
+
+resources:
+  - ../../../../_base/podinfo
+
+patches:
+  # Realistické jméno a labely místo podinfo (_base/podinfo zůstává beze změny).
+  - target:
+      group: apps
+      kind: Deployment
+      name: podinfo
+    patch: |-
+      - {op: replace, path: /metadata/name, value: search-api}
+      - {op: replace, path: /metadata/labels, value: {app: search-api, app.kubernetes.io/name: search-api, app.kubernetes.io/part-of: prazirna}}
+      - {op: replace, path: /spec/selector/matchLabels, value: {app: search-api}}
+      - {op: replace, path: /spec/template/metadata/labels, value: {app: search-api, app.kubernetes.io/name: search-api, app.kubernetes.io/part-of: prazirna}}
+      - {op: replace, path: /spec/template/spec/containers/0/name, value: search-api}
+      - {op: replace, path: /spec/template/spec/containers/0/args, value: ["--port=9898", "--level=info", "--ui-message=Pražírna: search-api"]}
+  - target:
+      version: v1
+      kind: Service
+      name: podinfo
+    patch: |-
+      - {op: replace, path: /metadata/name, value: search-api}
+      - {op: replace, path: /metadata/labels, value: {app: search-api, app.kubernetes.io/name: search-api, app.kubernetes.io/part-of: prazirna}}
+      - {op: replace, path: /spec/selector, value: {app: search-api}}
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+      name: podinfo
+    patch: |-
+      - {op: replace, path: /metadata/name, value: search-api}
+      - {op: replace, path: /metadata/labels, value: {app: search-api, app.kubernetes.io/name: search-api, app.kubernetes.io/part-of: prazirna, release: kps}}
+      - {op: replace, path: /spec/selector/matchLabels, value: {app: search-api}}
+  # Porucha (S05). Cíl bez jména: v adresáři je od každého druhu jen jeden objekt.
+  - target:
+      group: monitoring.coreos.com
+      kind: ServiceMonitor
+    patch: |-
+      - op: replace
+        path: /spec/endpoints/0/path
+        value: /metric
