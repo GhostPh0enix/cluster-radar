@@ -5,3 +5,8 @@ metadata:
   labels:
     cluster-radar/demo: "true"
     app.kubernetes.io/part-of: prazirna
+    # chaos-check smí řízenou poruchu vytvořit jen v namespace s tímto labelem (spec 61, Bezpečnost).
+    cluster-radar/chaos: allowed
+  annotations:
+    # Chaos Mesh (enableFilterNamespace) smí poruchu vytvořit jen v namespace s touto anotací.
+    chaos-mesh.org/inject: enabled

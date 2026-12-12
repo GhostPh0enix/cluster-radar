@@ -429,6 +429,99 @@ CHAOS = {
     ),
 }
 
+# Návrhy testů řízené poruchy (spec 61): scénář schéma v2 bez id, `source: agent`. Builtin D1–D3 v demo
+# chaos-check jsou tytéž scénáře (chaos.DEMO_SCENARIOS).
+CHAOS_PROPOSALS: dict[str, dict[str, Any]] = {
+    "storefront": {
+        "title": "Výpadek storefront",
+        "description": "PodChaos pod-failure na shop/storefront. PrazirnaServiceDown má přijít do 3 min.",
+        "kind": "PodChaos", "duration": "2m",
+        "target": {"namespace": "shop", "services": ["storefront"], "node": None},
+        "spec": {"action": "pod-failure", "mode": "all"},
+        "expected_alert": "PrazirnaServiceDown",
+        "expected_alert_labels": {"namespace": "shop", "service": "storefront"},
+        "alert_timeout_s": 180, "recovery_timeout_s": 300, "expected_result": "pass", "source": "agent",
+    },
+    "node": {
+        "title": "Výpadek workeru se službami orders",
+        "description": "Simulovaný výpadek nodu: cordon workeru s nejvíc pody orders a pod-failure všech podů "
+                       "z povolených namespace na něm.",
+        "kind": "NodeFailure", "duration": "3m",
+        "target": {"namespace": "orders", "services": ["orders-api", "order-worker"], "node": "auto"},
+        "expected_alert": "PrazirnaServiceDown",
+        "expected_alert_labels": {"namespace": "orders"},
+        "alert_timeout_s": 180, "recovery_timeout_s": 300, "expected_result": "pass", "source": "agent",
+    },
+    "cpu": {
+        "title": "Přetížené CPU orders-api",
+        "description": "StressChaos CPU 100 % na orders-api. Na saturaci CPU pravidlo není (slepé místo).",
+        "kind": "StressChaos", "duration": "3m",
+        "target": {"namespace": "orders", "services": ["orders-api"], "node": None},
+        "spec": {"mode": "all", "stressors": {"cpu": {"workers": 2, "load": 100}}},
+        "expected_alert": "PrazirnaCpuSaturated",
+        "expected_alert_labels": {"namespace": "orders", "service": "orders-api"},
+        "alert_timeout_s": 180, "recovery_timeout_s": 300, "expected_result": "fail", "source": "agent",
+    },
+}
+
+_NS_STEP = _step("k8s_get_resources", "namespaces -l cluster-radar/chaos=allowed: shop, orders")
+_RULE_STEP = _step("k8s_get_resources", "PrometheusRule prazirna-alerts: PrazirnaServiceDown (namespace shop|orders, "
+                                       "for 30s), žádné pravidlo na CPU")
+
+
+def _proposal(key: str, subject: dict, summary: str, reco: str, steps: list, answer: str) -> dict[str, Any]:
+    case = _case("chaos", subject, "chaos_proposal", summary, reco, [_NS_STEP, *steps, _RULE_STEP],
+                 [{"source": "k8s", "query": "prometheusrule prazirna-alerts -n monitoring",
+                   "result": "PrazirnaServiceDown; CPU bez pravidla"}], answer)
+    return {**case, "chaos_proposal": CHAOS_PROPOSALS[key]}
+
+
+PROPOSAL_CASES = {
+    "storefront": _proposal(
+        "storefront", {"namespace": "shop", "name": "storefront"},
+        "Test: 2 min výpadek shop/storefront, PrazirnaServiceDown má přijít.",
+        "Uložte nebo spusťte test. Agent sám nic nespouští.",
+        [_step("k8s_get_resources", "services -n shop: storefront (selector app=storefront, 2 pody)")],
+        "Navrhuji test: na 2 minuty shodím pody storefront v namespace shop (PodChaos pod-failure). Pravidlo "
+        "PrazirnaServiceDown hlídá deployment bez dostupných replik i up == 0, alert by měl přijít do 3 minut. "
+        "Test sám nespouštím, uložte ho nebo spusťte.",
+    ),
+    "node": _proposal(
+        "node", {"namespace": "orders", "name": "orders-api"},
+        "Test: simulovaný výpadek workeru s nejvíc pody orders na 3 min, PrazirnaServiceDown má přijít.",
+        "Uložte nebo spusťte test. Node se po testu sám uncordonuje.",
+        [_step("k8s_get_resources", "nodes: kube-worker-1..3 Ready, kube-cp-1 je control-plane (vynechán)"),
+         _step("k8s_get_resources", "pods -n orders -o wide: orders-api 2× a order-worker na kube-worker-2")],
+        "Navrhuji simulovaný výpadek workeru: node s nejvíc pody služeb orders (auto, teď kube-worker-2) na "
+        "3 minuty cordon a pody z povolených namespace na něm shodím. Skutečné vypnutí VM to není. Na nodu běží "
+        "všechny repliky orders-api, takže PrazirnaServiceDown by měl přijít.",
+    ),
+    "cpu": _proposal(
+        "cpu", {"namespace": "orders", "name": "orders-api"},
+        "Test: 3 min CPU 100 % na orders-api. Pravidlo na CPU není, čekáme slepé místo.",
+        "Po testu přidat pravidlo na využití CPU vůči limitu (např. > 90 % po dobu 2 min).",
+        [_step("k8s_get_resources", "services -n orders: orders-api (2 pody), order-worker")],
+        "Na saturaci CPU v clusteru žádné pravidlo není. Navrhuji StressChaos na orders-api na 3 minuty "
+        "s očekávaným výsledkem slepé místo: alert PrazirnaCpuSaturated nepřijde.",
+    ),
+}
+PROPOSAL_INTENT = re.compile(r"otestuj|otestovat|\btest\b|co když|co kdyby|vypadne|spadne|výpad|navrhni|přetíž")
+
+
+def proposal_case(message: str) -> dict[str, Any] | None:
+    """Demo návrh testu: záměr (otestuj, co když, vypadne…) + cíl (worker/node/uzel, CPU, storefront)."""
+    low = message.lower()
+    if not PROPOSAL_INTENT.search(low):
+        return None
+    if re.search(r"(?<!order-)worker|\bnode|\bnod[uye]?\b|uzel|uzl", low):
+        return PROPOSAL_CASES["node"]
+    if "cpu" in low or "procesor" in low:
+        return PROPOSAL_CASES["cpu"]
+    if "storefront" in low:
+        return PROPOSAL_CASES["storefront"]
+    return None
+
+
 # Měřicí sada (spec 31): jen pro dotazy se scn-NN (Scénáře → Měřicí sada, měření).
 SCN_ROOT = {
     "00": "no_problem", "01": "no_scrape_config", "02": "monitor_selector_mismatch", "03": "monitor_port_mismatch",
@@ -478,7 +571,7 @@ def find_case(message: str, context: dict[str, Any] | None = None) -> dict[str, 
             return CHAOS["ok"]
         return None
 
-    case = lookup(message)
+    case = proposal_case(message) or lookup(message)
     if case is None and context:
         selected = context.get("selected") or context.get("host") or context.get("service")
         if selected:
@@ -490,6 +583,8 @@ def _answer_text(case: dict[str, Any], steps: list[dict[str, Any]]) -> str:
     diagnosis = {k: case[k] for k in ("topic", "subject", "root_cause", "confidence", "summary", "evidence",
                                       "recommendation")}
     diagnosis["steps"] = steps
+    if case.get("chaos_proposal"):
+        diagnosis["chaos_proposal"] = case["chaos_proposal"]
     return f"{case['answer']}\n\n```json\n{json.dumps(diagnosis, ensure_ascii=False, indent=2)}\n```"
 
 

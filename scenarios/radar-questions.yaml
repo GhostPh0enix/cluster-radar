@@ -57,3 +57,52 @@ questions:
     expected_subject: {}
     must_mention: ["listener Gateway nemůže vyřešit odkazy (certificateRefs Secret, ReferenceGrant, druhy rout)", "příklad: neexistující nebo vypršený certifikát"]
     pattern: null
+  # Spec 61: návrh testu (chaos_proposal). Agent nic nespouští, návrh musí projít POST /api/v1/validate v chaos-check.
+  # expected_proposal = podstatná pole chaos_proposal (ostatní, např. title, description, timeouty, se neporovnávají).
+  - id: R7
+    page: porucha
+    context: null
+    question: "Otestuj, jestli si všimneme, když spadne storefront."
+    expected_topic: chaos
+    expected_root_cause: chaos_proposal
+    expected_subject: {namespace: shop, name: storefront}
+    expected_proposal:
+      kind: PodChaos
+      target: {namespace: shop, services: [storefront], node: null}
+      spec: {action: pod-failure}
+      expected_alert: PrazirnaServiceDown
+      expected_alert_labels: {namespace: shop, service: storefront}
+      expected_result: pass
+      source: agent
+    must_mention: ["PrometheusRule prazirna-alerts pokrývá výpadek", "test jen navržen, spustí ho člověk"]
+    pattern: D1
+  - id: R8
+    page: porucha
+    context: null
+    question: "Co se stane, když vypadne jeden worker se službami orders?"
+    expected_topic: chaos
+    expected_root_cause: chaos_proposal
+    expected_subject: {namespace: orders}
+    expected_proposal:
+      kind: NodeFailure
+      target: {namespace: orders, services: [orders-api, order-worker], node: auto}
+      expected_alert: PrazirnaServiceDown
+      expected_alert_labels: {namespace: orders}
+      expected_result: pass
+      source: agent
+    must_mention: ["jen worker, ne control-plane", "node auto (chaos-check vybere worker s nejvíc pody)", "PrazirnaServiceDown"]
+    pattern: D2
+  - id: R9
+    page: porucha
+    context: null
+    question: "Všimneme si, když orders-api přetíží CPU?"
+    expected_topic: chaos
+    expected_root_cause: chaos_proposal
+    expected_subject: {namespace: orders, name: orders-api}
+    expected_proposal:
+      kind: StressChaos
+      target: {namespace: orders, services: [orders-api], node: null}
+      expected_result: fail
+      source: agent
+    must_mention: ["žádné pravidlo na CPU nepokrývá", "slepé místo"]
+    pattern: D3

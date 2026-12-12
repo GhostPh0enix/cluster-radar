@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle, BellRing, BellOff, CheckCircle2, Flame, HeartPulse, Loader2, Play, ShieldAlert, Wrench, XCircle, Zap,
+  AlertTriangle, BellRing, BellOff, CheckCircle2, Flame, HeartPulse, Loader2, Play, Plus, Server, ServerOff, Trash2,
+  Wrench, XCircle, Zap,
 } from "lucide-react";
 
 import { api, useApi } from "../api.js";
 import { AgentChat, AskButton, useAgentChat } from "../chat.jsx";
-import { fmtTime } from "../format.js";
+import { ago, fmtTime } from "../format.js";
+import { ExpectTag, cleanScenario, confirmText, targetText } from "../proposal.jsx";
 import { PageHead, RunPicker, StatusIcon } from "../ui.jsx";
+
+// Čipy pro „Nový test“ (spec 61): agent navrhne scénář, karta návrhu je v chatu.
+const NEW_TEST_EXAMPLES = [
+  "Otestuj, jestli si všimneme, když spadne storefront",
+  "Co když vypadne worker se službami orders?",
+  "Co když se přetíží CPU u orders-api?",
+];
 
 const PHASES = [
   { id: "preflight", label: "Předkontrola" },
@@ -24,10 +33,12 @@ const CHECK_LABEL = {
 };
 const EVENT = {
   preflight: { icon: Wrench, label: "Předkontrola" },
+  node_cordoned: { icon: ServerOff, label: "Node vyřazen (cordon)" },
   chaos_started: { icon: Flame, label: "Porucha spuštěna" },
   alert_fired: { icon: BellRing, label: "Alert přišel" },
   alert_missing: { icon: BellOff, label: "Alert nepřišel" },
   chaos_ended: { icon: Zap, label: "Porucha ukončena" },
+  node_uncordoned: { icon: Server, label: "Node vrácen (uncordon)" },
   service_recovered: { icon: HeartPulse, label: "Služba obnovena" },
   alert_resolved: { icon: CheckCircle2, label: "Alert zmizel" },
   cleanup: { icon: Wrench, label: "Úklid" },
@@ -63,6 +74,8 @@ function RunDetail({ run }) {
   const t0 = tl.find((e) => e.event === "chaos_started")?.offset_s;
   const t1 = tl.find((e) => e.event === "alert_fired")?.offset_s;
   const alertAfter = t0 != null && t1 != null ? Math.round(t1 - t0) : null;
+  const node = st.node || st.plan?.node || (scenario.kind === "NodeFailure" ? scenario.target?.node : null);
+  const where = targetText(scenario, { node });
   return (
     <div className="card">
       <div className="card-head" style={{ alignItems: "flex-start" }}>
@@ -72,6 +85,14 @@ function RunDetail({ run }) {
             {!done ? "Probíhá…" : run.status === "error" ? "Chyba běhu"
               : st.result === "pass" ? `Alert přišel${alertAfter != null ? ` za ${alertAfter} s` : ""}` : "Alert nepřišel"}
           </div>
+          {scenario.kind ? (
+            <div className="row-title muted" style={{ marginTop: 4, gap: 6 }}>
+              {node ? <ServerOff size={15} /> : null}
+              <span>{scenario.kind} · {scenario.duration}</span>
+              {where ? <span className="mono">· {where}</span> : null}
+              {scenario.expected_alert ? <span className="mono">· {scenario.expected_alert}</span> : null}
+            </div>
+          ) : null}
         </div>
         {done && st.matches_expectation != null ? (
           <span className={`pill ${st.matches_expectation ? "pass" : "warn"}`} title="Výsledek oproti očekávání scénáře">
@@ -119,12 +140,27 @@ function RunDetail({ run }) {
   );
 }
 
+// Poslední výsledek testu v seznamu: ikona + krátký text, klik otevře detail běhu.
+function LastRun({ r, onOpen }) {
+  if (!r) return <span className="last faint">–</span>;
+  const [status, text] = r.status === "running" ? ["running", "běží"]
+    : r.status === "error" ? ["error", "chyba"]
+      : r.result === "pass" ? ["pass", `alert za ${r.alert_after_s ?? "?"} s`] : ["fail", "slepé místo"];
+  const expect = r.matches_expectation == null ? "" : r.matches_expectation ? " · podle očekávání" : " · proti očekávání";
+  return (
+    <button className="btn btn-ghost btn-sm last" onClick={() => onOpen(r.id)} title={`${fmtTime(r.started_at)}${expect}`}>
+      <StatusIcon status={status} /> <span>{text}</span> <span className="faint">{ago(r.started_at)}</span>
+    </button>
+  );
+}
+
 export default function Chaos() {
-  const { data: scenarios, error: scnError } = useApi("/chaos/scenarios");
+  const { data: scenarios, error: scnError, reload: reloadScenarios } = useApi("/chaos/scenarios");
   const { data: runs, reload } = useApi("/chaos/runs");
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
+  const [mode, setMode] = useState("ask"); // ask = Zeptat se, new = Nový test
   const chat = useAgentChat();
 
   useEffect(() => {
@@ -141,34 +177,52 @@ export default function Chaos() {
         if (!alive) return;
         setRun(r);
         if (r.status === "running") timer = setTimeout(load, 3000);
-        else reload();
+        else { reload(); reloadScenarios(); }
       } catch (e) { if (alive) setError(e.message); }
     };
     load();
     return () => { alive = false; clearTimeout(timer); };
-  }, [selectedId, reload]);
+  }, [selectedId, reload, reloadScenarios]);
 
   const busy = runs?.some((r) => r.status === "running");
-  // Kontext pro agenta: vybraný běh (scénář, výsledek, očekávaný alert).
+  // Kontext pro agenta: vybraný běh (scénář, výsledek, očekávaný alert), u nového testu seznam testů.
   const st = run ? run.live || run.result || {} : null;
-  const context = st ? {
+  const tests = (scenarios || []).map((s) => s.id);
+  const context = mode === "new" ? { tests } : st ? {
     scenario: st.scenario?.id, title: st.scenario?.title, kind: st.scenario?.kind, alert: st.scenario?.expected_alert,
+    target: st.scenario?.target, node: st.node ?? null,
     status: run.status, result: st.result ?? null, matches_expectation: st.matches_expectation ?? null,
-  } : { scenarios: (scenarios || []).map((s) => s.id) };
-  const examples = st?.result === "fail"
+  } : { tests };
+  const examples = mode === "new" ? NEW_TEST_EXAMPLES : st?.result === "fail"
     ? [`Proč u ${st.scenario?.id || "testu"} nepřišel alert?`, "Všimneme si, když spadne aplikace?"]
     : ["Všimneme si, když spadne aplikace?", "Proč nepřišel alert u K4?"];
 
+  const started = (id) => {
+    setSelectedId(id);
+    reload();
+    reloadScenarios();
+  };
+
   async function start(s) {
-    const ok = window.confirm(
-      `Spustit poruchu ${s.id} (${s.kind}) na scn-chaos/podinfo na ${s.duration}? Služba po tu dobu nebude fungovat. Celý běh trvá ~6–8 min.`,
-    );
-    if (!ok) return;
     setError(null);
+    let check = null;
+    if (s.target) {
+      try {
+        check = await api("/chaos/validate", { method: "POST", body: { scenario: cleanScenario(s) } });
+      } catch (e) { setError(`${s.id}: ${e.message}`); return; }
+    }
+    if (!window.confirm(confirmText(s, check?.plan, check?.warnings))) return;
     try {
       const r = await api("/chaos/runs", { method: "POST", body: { scenario: s.id } });
-      setSelectedId(r.id);
-      reload();
+      started(r.id);
+    } catch (e) { setError(e.message); }
+  }
+
+  async function remove(s) {
+    if (!window.confirm(`Smazat test ${s.id} „${s.title}“? Proběhlé běhy zůstanou v historii.`)) return;
+    try {
+      await api(`/chaos/scenarios/${s.id}`, { method: "DELETE" });
+      reloadScenarios();
     } catch (e) { setError(e.message); }
   }
 
@@ -176,9 +230,12 @@ export default function Chaos() {
     <>
       <PageHead
         title="Porucha"
-        info="Vyvolá řízený výpadek testovací služby scn-chaos/podinfo (Chaos Mesh) a ověří, že přišel očekávaný alert a služba se obnovila. Některé scénáře záměrně ukazují slepé místo, kde alert chybí. Celý běh trvá 6–8 min."
+        info="Vyvolá řízený výpadek služby v povoleném namespace (Chaos Mesh) nebo simulovaný výpadek workeru a ověří, že přišel očekávaný alert a služby se obnovily. Nový test navrhne agent podle toho, co chcete otestovat; vy ho uložíte nebo spustíte, agent sám nic nespouští. Některé testy záměrně hledají slepé místo, kde alert chybí. Běh trvá 5–10 min."
       >
-        <AskButton onClick={() => chat.open()} />
+        <button className="btn" onClick={() => { setMode("new"); chat.openNew(); }} title="Co chcete otestovat? Test navrhne agent.">
+          <Plus /> Nový test
+        </button>
+        <AskButton onClick={() => { setMode("ask"); chat.open(); }} />
         <RunPicker
           runs={runs} selectedId={selectedId} onSelect={setSelectedId}
           describe={(r) => `${r.scenario || "…"} · ${r.status === "running" ? "běží" : r.result_status === "pass" ? "alert přišel" : r.result_status === "fail" ? "slepé místo" : "chyba"}`}
@@ -187,31 +244,37 @@ export default function Chaos() {
 
       {error || scnError ? <div className="banner warn"><AlertTriangle /><span className="grow">{error || scnError}</span></div> : null}
 
-      <div className="grid-3" style={{ marginBottom: 16 }}>
-        {(scenarios || []).map((s) => (
-          <div className="card card-pad scenario-card" key={s.id} title={`${s.description}\n\nPorucha: ${s.kind} · ${s.duration}\nAlert: ${s.expected_alert}`}>
-            <div className="row-title">
-              <span className="mono faint">{s.id}</span>
-              <h2 style={{ flex: 1 }}>{s.title}</h2>
-            </div>
-            <div className="row-title">
-              <span className={`tag ${s.expected_result === "pass" ? "ok" : "fail"}`}>
-                {s.expected_result === "pass" ? <BellRing size={13} /> : <ShieldAlert size={13} />}
-                {s.expected_result === "pass" ? "Alert má přijít" : "Slepé místo"}
-              </span>
-              <span className="faint">{s.duration}</span>
-              <button className="btn btn-sm" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => start(s)}>
-                <Play /> Spustit
-              </button>
-            </div>
-          </div>
-        ))}
+      <div className="card tests" style={{ marginBottom: 16 }}>
+        <ul className="list">
+          {(scenarios || []).map((s) => (
+            <li className="list-item" key={s.id} title={s.description || undefined}>
+              <span className="sid mono faint">{s.id}</span>
+              <div className="grow">
+                <div className="title">{s.title}</div>
+                <div className="meta">
+                  {s.kind} · {s.duration}{targetText(s) ? ` · ${targetText(s)}` : ""}
+                  {s.source === "agent" ? " · od agenta" : ""}
+                </div>
+              </div>
+              <ExpectTag result={s.expected_result} />
+              <LastRun r={s.last_run} onOpen={setSelectedId} />
+              <button className="btn btn-sm" disabled={busy} onClick={() => start(s)}><Play /> Spustit</button>
+              {s.saved ? (
+                <button className="icon-btn sm" title="Smazat test" onClick={() => remove(s)}><Trash2 /></button>
+              ) : <span style={{ width: 30, flex: "none" }} />}
+            </li>
+          ))}
+        </ul>
         {!scenarios && !scnError ? <div className="empty"><Loader2 className="spin" /></div> : null}
       </div>
 
       {run ? <RunDetail run={run} /> : <div className="card empty"><Flame /><div>Zatím žádný běh.</div></div>}
 
-      <AgentChat chat={chat} page="porucha" context={context} examples={examples} />
+      <AgentChat
+        chat={chat} page="porucha" context={context} examples={examples}
+        placeholder={mode === "new" ? "Co chcete otestovat?" : undefined}
+        actions={{ onSaved: () => reloadScenarios(), onStarted: started }}
+      />
     </>
   );
 }

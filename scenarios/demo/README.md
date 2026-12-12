@@ -30,9 +30,35 @@ služby a labely `app` a `app.kubernetes.io/name`. Správná odpověď je v `ser
 | `payments/payments` | platby | Kyverno GeneratingPolicy `pci-default-deny` vytvoří `default-deny-ingress` v namespace s labelem `compliance: pci` | `kyverno_policy` | SC7 | S08 |
 | `shop/recommendations` | doporučení | odpověď za 12–13 s, `scrapeTimeout` 10 s | `scrape_timeout` | SC7 | S09 |
 | `shop/inventory` | sklad | selector Service `app: inventory-v2` | `no_endpoints` | SC2 | S10 |
+| `orders/orders-api` | příjem objednávek (2 repliky) | žádná | `no_problem` | – | S00 |
+| `orders/order-worker` | zpracování objednávek (2 repliky) | žádná | `no_problem` | – | S00 |
 
 Hero case videa: `checkout/checkout`. Aha moment: `payments/payments` (v namespace nikdo NetworkPolicy nepsal,
 vytvořila ji politika Kyverno).
+
+## Řízená porucha (`chaos/`, spec 61)
+
+Chaos-check smí poruchu vytvořit jen v namespace s labelem `cluster-radar/chaos=allowed` a Chaos Mesh
+(`enableFilterNamespace`) jen s anotací `chaos-mesh.org/inject: enabled`. Obojí mají **jen `shop` a `orders`**.
+Služby v `orders` mají 2 repliky, aby výpadek nodu odpovídal skutečnosti (často spadne jen jedna replika).
+
+PrometheusRule `shop/prazirna-alerts` (`release: kps`), alert **`PrazirnaServiceDown`** (labely `namespace`,
+`service`, u `up` i `pod`; `for: 30s`, `severity: warning`), namespace `shop|orders`:
+
+- Deployment bez dostupných replik: `kube_deployment_status_replicas_available == 0`, `label_replace`
+  deployment → service (jméno Deploymentu = jméno Service),
+- nebo target je down: `up == 0` po podech (spadne i jedna ze dvou replik).
+
+Záměrně **žádné pravidlo na CPU**: D3 ukazuje slepé místo.
+
+Builtin scénáře: ConfigMap `shop/prazirna-chaos-scenarios` (label `cluster-radar/chaos-scenarios=true`, klíč
+`scenarios.yaml`, schéma v2).
+
+| Scénář | Co | Cíl | Délka | Čekaný alert | Výsledek |
+|---|---|---|---|---|---|
+| D1 | PodChaos pod-failure | `shop/storefront` | 2m | `PrazirnaServiceDown` (shop/storefront) | pass |
+| D2 | NodeFailure (cordon + pod-failure na nodu), node `auto` | `orders/orders-api`, `orders/order-worker` | 3m | `PrazirnaServiceDown` (orders) | pass |
+| D3 | StressChaos CPU 100 % | `orders/orders-api` | 3m | `PrazirnaCpuSaturated` (pravidlo neexistuje) | fail = slepé místo |
 
 ## Domény (certifikáty, `certs/`)
 
@@ -82,3 +108,5 @@ namespace `monitoring`). Proměnné `datasource`, `namespace`, `service`. Seznam
 - Aplikace `ingress` (infra) je v ArgoCD Degraded kvůli listeneru `https-legacy` (vypršelý certifikát, záměrně).
 - Aplikace `cluster-radar-demo` zůstává Progressing kvůli Ingressům bez controlleru.
 - NetworkPolicy `payments/default-deny-ingress` vytváří Kyverno, ArgoCD ji nespravuje.
+- `PrazirnaServiceDown` pro `shop/recommendations` svítí trvale: scrape timeout (S09) dává `up == 0`. Chaos-check
+  filtruje alert podle `expected_alert_labels`, testům to nevadí.

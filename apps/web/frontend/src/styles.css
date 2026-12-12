@@ -499,3 +499,19 @@ h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted)
 .section-title { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; }
 .section-title:first-child { margin-top: 0; }
 .page-head-wrap + .section-title { margin-top: 0; }
+
+/* porucha: testy a návrh testu od agenta (spec 61) */
+.tests .list-item { padding: 10px 20px; gap: 14px; }
+.tests .sid { width: 92px; flex: none; }
+.tests .last { width: 170px; flex: none; justify-content: flex-start; }
+.tests .last .check-icon { width: 22px; height: 22px; }
+.facts.sm { grid-template-columns: 72px 1fr; gap: 4px 12px; }
+.proposal { background: var(--surface); border-color: var(--brand-100); }
+.proposal .grow { flex: 1; min-width: 0; }
+.proposal-icon { width: 18px; height: 18px; color: var(--brand-400); flex: none; }
+.diag.compact { margin-top: 6px; padding: 4px 8px; background: transparent; border-color: transparent; }
+.note { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--ink-soft); }
+.note svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.note.warn svg { color: var(--warn); }
+.note.fail { color: var(--fail); }
+.json-edit { font-size: 12.5px; min-height: 220px; }

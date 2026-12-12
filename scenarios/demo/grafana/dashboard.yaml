@@ -56,9 +56,9 @@ data:
               "type": "prometheus",
               "uid": "${datasource}"
             },
-            "definition": "label_values(kube_service_info{namespace=~\"shop|checkout|payments|search|notifications\"}, namespace)",
+            "definition": "label_values(kube_service_info{namespace=~\"shop|orders|checkout|payments|search|notifications\"}, namespace)",
             "query": {
-              "query": "label_values(kube_service_info{namespace=~\"shop|checkout|payments|search|notifications\"}, namespace)",
+              "query": "label_values(kube_service_info{namespace=~\"shop|orders|checkout|payments|search|notifications\"}, namespace)",
               "refId": "namespace-var"
             },
             "refresh": 2,

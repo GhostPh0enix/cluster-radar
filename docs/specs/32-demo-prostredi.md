@@ -28,8 +28,11 @@ E-shop **Pražírna** (pražírna kávy, prodej online). Tým má Kubernetes, Pr
 | `payments/payments` | platby | Kyverno GeneratingPolicy `pci-default-deny` vytvoří default-deny v namespace s labelem `compliance: pci` | `kyverno_policy` | S08 |
 | `shop/recommendations` | doporučení | odpověď za 12 s, scrapeTimeout 10 s | `scrape_timeout` | S09 |
 | `shop/inventory` | sklad | selector Service `app: inventory-v2` | `no_endpoints` | S10 |
+| `orders/orders-api` | příjem objednávek (2 repliky) | žádná | `no_problem` | S00 |
+| `orders/order-worker` | zpracování objednávek (2 repliky) | žádná | `no_problem` | S00 |
 
 Každá služba má `expected.yaml` jako ve spec 31. Hero case videa: `checkout/checkout`, aha moment: `payments/payments`.
+Služby v `orders` (zdravé, 2 repliky) jsou cíl řízené poruchy, viz spec 61 a `scenarios/demo/chaos/`.
 
 ## Domény (certifikáty)
 
@@ -54,7 +57,7 @@ Certificate a Secrety v `scenarios/demo/certs/`.
 ## Grafana
 
 Dashboard **„Pražírna – služby“** (ConfigMap s labelem `grafana_dashboard: "1"` v namespace `monitoring`):
-proměnná `namespace` a `service` (z `up{namespace=~"shop|checkout|payments|search|notifications"}` a ServiceMonitorů),
+proměnná `namespace` a `service` (z `up{namespace=~"shop|orders|checkout|payments|search|notifications"}` a ServiceMonitorů),
 panely: požadavky/s (`http_requests_total` podinfo), latence p95, `up`. U rozbité služby ukáže „No data“.
 
 ## Nasazení

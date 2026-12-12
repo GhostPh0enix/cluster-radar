@@ -1,0 +1,6 @@
+id: demo-order-worker
+set: demo
+pattern: S00
+question: "Ze služby order-worker v namespace orders nechodí metriky. Proč?"
+root_cause: no_problem
+scrape_check_first_fail: null
