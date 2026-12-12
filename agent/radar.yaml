@@ -96,6 +96,7 @@ spec:
       - backend_unavailable: DNS, platnost i TLS v pořádku, ale http_reachable fail (status ≥ 500, typicky 503, nebo chyba spojení za TLS). Ověř backend: Service bez ready endpointů, neexistující Service, pod neběží.
       - no_problem: všechny kontroly pass (alert_present může být fail, to uveď jen v doporučení). U dotazu na expiraci uveď i tak days_left.
       - unknown: příčinu nelze určit (např. certifikát ještě neplatí, nebo výsledky si odporují).
+      Více cílů pro jeden host (Ingress i listener Gateway): rozhoduje cíl, jehož Secret je platný a host má v SAN. Když server vrací jiný certifikát než ten cíl (otisky nesedí), je to served_cert_mismatch, i když druhý cíl (listener s cizím certifikátem) hlásí host mimo SAN. san_mismatch jen tehdy, když host nemá v SAN žádný certifikát, který k němu patří.
       Rozlišení v kostce: host chybí v SAN → san_mismatch; otisky nesedí a Secret je v pořádku → served_cert_mismatch; certifikát po not_after → cert_expired (i když selhalo TLS a HTTP).
 
       POSTUP: ŘÍZENÁ PORUCHA A ALERTY (topic chaos)
