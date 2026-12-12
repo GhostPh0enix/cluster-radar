@@ -171,7 +171,7 @@ def test_scrape_check_run(client):
 
 
 def test_chaos_demo_run(client):
-    assert [s["id"] for s in client.get("/api/chaos/scenarios", auth=AUTH).json()] == ["K1", "K2", "K4"]
+    assert [s["id"] for s in client.get("/api/chaos/scenarios", auth=AUTH).json()] == ["K1", "K2", "K4", "D1", "D2", "D3"]
     r = client.post("/api/chaos/runs", json={"scenario": "K4"}, auth=AUTH)
     assert r.status_code == 202
     assert client.post("/api/chaos/runs", json={"scenario": "K1"}, auth=AUTH).status_code == 409
@@ -186,6 +186,152 @@ def test_chaos_demo_run(client):
     assert run["result"]["result"] == "fail" and run["result"]["matches_expectation"] is True
     listed = client.get("/api/chaos/runs", auth=AUTH).json()
     assert listed[0]["scenario"] == "K4"
+
+
+# --------------------------------------------------------------------------- spec 61: testy navržené agentem
+
+
+def wait_chaos(client, run_id):
+    for _ in range(80):
+        run = client.get(f"/api/chaos/runs/{run_id}", auth=AUTH).json()
+        if run["status"] != "running":
+            return run
+        time.sleep(0.2)
+    raise AssertionError("porucha neskončila")
+
+
+def test_chaos_validate_demo(client):
+    from radar_web.demo import CHAOS_PROPOSALS
+    ok = client.post("/api/chaos/validate", json={"scenario": CHAOS_PROPOSALS["node"]}, auth=AUTH)
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["plan"]["node"] == "kube-worker-2" and body["scenario"]["target"]["node"] == "auto"
+    assert body["plan"]["rule_exists"] is True and any("cordon" in w for w in body["warnings"])
+    cpu = client.post("/api/chaos/validate", json={"scenario": CHAOS_PROPOSALS["cpu"]}, auth=AUTH).json()
+    assert cpu["plan"]["rule_exists"] is False and "slepé místo" in cpu["warnings"][0]
+    bad = [
+        {**CHAOS_PROPOSALS["storefront"], "target": {"namespace": "kube-system", "services": ["coredns"]}},
+        {**CHAOS_PROPOSALS["storefront"], "target": {"namespace": "checkout", "services": ["checkout"]}},
+        {**CHAOS_PROPOSALS["storefront"], "duration": "10m"},
+        {**CHAOS_PROPOSALS["storefront"], "target": {"namespace": "shop", "services": ["a", "b", "c", "d", "e", "f"]}},
+        {**CHAOS_PROPOSALS["node"], "target": {"namespace": "orders", "services": ["orders-api"], "node": "kube-cp-1"}},
+        {**CHAOS_PROPOSALS["storefront"], "kind": "IOChaos"},
+    ]
+    for scenario in bad:
+        r = client.post("/api/chaos/validate", json={"scenario": scenario}, auth=AUTH)
+        assert r.status_code == 422 and r.json()["errors"], scenario
+
+
+def test_chaos_saved_flow(client):
+    from radar_web.demo import CHAOS_PROPOSALS
+    saved = client.post("/api/chaos/scenarios", json={"scenario": CHAOS_PROPOSALS["storefront"]}, auth=AUTH)
+    assert saved.status_code == 201
+    sid = saved.json()["id"]
+    assert sid.startswith("U-") and len(sid) == 10 and saved.json()["source"] == "agent"
+    invalid = client.post("/api/chaos/scenarios", json={"scenario": {**CHAOS_PROPOSALS["storefront"], "duration": "1h"}},
+                          auth=AUTH)
+    assert invalid.status_code == 422
+    listed = {s["id"]: s for s in client.get("/api/chaos/scenarios", auth=AUTH).json()}
+    assert listed[sid]["saved"] is True and listed[sid]["last_run"] is None and listed["D1"]["saved"] is False
+    assert listed[sid]["created_at"]
+
+    run_id = client.post("/api/chaos/runs", json={"scenario": sid}, auth=AUTH).json()["id"]
+    assert client.get("/api/chaos/scenarios", auth=AUTH).json()[-1]["last_run"]["status"] == "running"
+    run = wait_chaos(client, run_id)
+    assert run["status"] == "done" and run["result"]["result"] == "pass"
+    assert run["result"]["scenario"]["id"] == sid
+    last = {s["id"]: s for s in client.get("/api/chaos/scenarios", auth=AUTH).json()}[sid]["last_run"]
+    assert last["id"] == run_id and last["result"] == "pass" and last["alert_after_s"] == 74
+    assert client.get("/api/chaos/runs", auth=AUTH).json()[0]["scenario"] == sid
+
+    assert client.delete("/api/chaos/scenarios/D1", auth=AUTH).status_code == 400
+    assert client.delete(f"/api/chaos/scenarios/{sid}", auth=AUTH).json() == {"deleted": sid}
+    assert client.delete(f"/api/chaos/scenarios/{sid}", auth=AUTH).status_code == 404
+    assert sid not in {s["id"] for s in client.get("/api/chaos/scenarios", auth=AUTH).json()}
+    assert client.post("/api/chaos/runs", json={"scenario": sid}, auth=AUTH).status_code == 404
+    assert client.post("/api/chaos/runs", json={"scenario": "K9"}, auth=AUTH).status_code == 404
+
+
+def test_chaos_node_failure_and_inline(client):
+    from radar_web.demo import CHAOS_PROPOSALS
+    assert [n["name"] for n in client.get("/api/chaos/nodes", auth=AUTH).json()] == [
+        "kube-worker-1", "kube-worker-2", "kube-worker-3"]
+    run = wait_chaos(client, client.post("/api/chaos/runs", json={"scenario": "D2"}, auth=AUTH).json()["id"])
+    events = [e["event"] for e in run["result"]["timeline"]]
+    assert events.index("node_cordoned") < events.index("chaos_started") < events.index("node_uncordoned")
+    assert run["result"]["node"] == "kube-worker-2" and run["result"]["matches_expectation"] is True
+    # návrh agenta jde spustit i bez uložení (inline), neplatný = 422
+    bad = client.post("/api/chaos/runs", json={"scenario": {**CHAOS_PROPOSALS["cpu"], "target": {
+        "namespace": "monitoring", "services": ["prometheus"]}}}, auth=AUTH)
+    assert bad.status_code == 422
+    inline = wait_chaos(client, client.post("/api/chaos/runs", json={"scenario": CHAOS_PROPOSALS["cpu"]},
+                                            auth=AUTH).json()["id"])
+    assert inline["result"]["result"] == "fail" and inline["result"]["matches_expectation"] is True
+    assert client.get("/api/chaos/runs", auth=AUTH).json()[0]["scenario"] == "Přetížené CPU orders-api"
+
+
+@pytest.mark.parametrize("question,kind,node", [
+    ("Otestuj, jestli si všimneme, když spadne storefront", "PodChaos", None),
+    ("Co když vypadne jeden worker se službami orders?", "NodeFailure", "auto"),
+    ("Co když se přetíží CPU u orders-api?", "StressChaos", None),
+])
+def test_chat_chaos_proposal(client, question, kind, node):
+    r = client.post("/api/chat", json={"page": "porucha", "message": question}, auth=AUTH).json()
+    msg = wait_chat(client, r["id"])
+    proposal = msg["chaos_proposal"]
+    assert msg["diagnosis"]["root_cause"] == "chaos_proposal" and msg["diagnosis"]["topic"] == "chaos"
+    assert proposal["kind"] == kind and proposal["target"]["node"] == node and proposal["source"] == "agent"
+    assert "id" not in proposal
+    assert client.post("/api/chaos/validate", json={"scenario": proposal}, auth=AUTH).status_code == 200
+    # běžný dotaz návrh nemá
+    plain = wait_chat(client, client.post("/api/chat", json={"message": "Proč checkout nedává metriky?"},
+                                          auth=AUTH).json()["id"])
+    assert plain["chaos_proposal"] is None
+
+
+def test_chaos_real_mode_proxy(tmp_path, monkeypatch):
+    """Mimo demo: validate a nodes jdou na chaos-check, uložený test se posílá inline, builtin podle ID."""
+    from radar_web import chaos, clients
+    from radar_web.demo import CHAOS_PROPOSALS
+    sent = []
+
+    def fake_request(method, url, timeout, json=None):
+        sent.append((method, url, json))
+        path = url.split(":8080", 1)[1]
+        if path == "/api/v1/validate":
+            if json["scenario"]["target"]["namespace"] == "kube-system":
+                return httpx.Response(422, json={"errors": ["Namespace kube-system není povolený."]})
+            return httpx.Response(200, json={"scenario": {**json["scenario"], "alert_timeout_s": 180},
+                                             "warnings": [], "plan": {"node": None, "pods": 2}})
+        if path == "/api/v1/nodes":
+            return httpx.Response(200, json=[{"name": "w1", "ready": True, "schedulable": True, "pods_in_allowed": 3}])
+        if path == "/api/v1/scenarios":
+            return httpx.Response(200, json=[{"id": "K1", "title": "Pád aplikace", "kind": "PodChaos"}])
+        if path == "/api/v1/run":
+            return httpx.Response(202, json={"run_id": "c1", "status": "running"})
+        return httpx.Response(200, json={"run_id": "c1", "status": "done", "result": "pass", "scenario": {"id": "K1"}})
+
+    import httpx
+    monkeypatch.setattr(chaos.httpx, "request", fake_request)
+    monkeypatch.setattr(clients, "detect_model", lambda s: None)
+    settings = replace(Settings.from_env(), db_path=tmp_path / "r.db", static_dir=tmp_path, username=AUTH[0],
+                       password=AUTH[1], demo=False, chaos_check_url="http://chaos-check:8080")
+    with TestClient(create_app(settings)) as c:
+        bad = c.post("/api/chaos/validate", json={"scenario": {**CHAOS_PROPOSALS["storefront"], "target": {
+            "namespace": "kube-system", "services": ["x"]}}}, auth=AUTH)
+        assert bad.status_code == 422 and bad.json()["errors"] == ["Namespace kube-system není povolený."]
+        assert c.get("/api/chaos/nodes", auth=AUTH).json()[0]["name"] == "w1"
+        sid = c.post("/api/chaos/scenarios", json={"scenario": CHAOS_PROPOSALS["storefront"]}, auth=AUTH).json()["id"]
+        assert [s["id"] for s in c.get("/api/chaos/scenarios", auth=AUTH).json()] == ["K1", sid]
+        run_id = c.post("/api/chaos/runs", json={"scenario": sid}, auth=AUTH).json()["id"]
+        for _ in range(50):
+            if c.get(f"/api/chaos/runs/{run_id}", auth=AUTH).json()["status"] != "running":
+                break
+            time.sleep(0.1)
+        c.post("/api/chaos/runs", json={"scenario": "K1"}, auth=AUTH)
+    runs = [j for m, u, j in sent if u.endswith("/api/v1/run")]
+    assert runs[0]["scenario"]["id"] == sid and runs[0]["scenario"]["target"]["namespace"] == "shop"
+    assert runs[1] == {"scenario": "K1"}
 
 
 # --------------------------------------------------------------------------- spec 51: sledované domény

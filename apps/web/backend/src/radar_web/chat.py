@@ -38,6 +38,8 @@ def chat_view(inv: dict[str, Any]) -> dict[str, Any]:
     out["agent"] = out.get("agent") or "scrape-investigator"
     out["context"] = out.pop("context_json", None)
     out["steps"] = diagnosis.get("steps") or out.get("steps") or []
+    # Návrh testu řízené poruchy (spec 61): scénář tak, jak ho agent poslal, validuje až web/chaos-check.
+    out["chaos_proposal"] = diagnosis.get("chaos_proposal")
     out.pop("a2a_context_id", None)
     return out
 

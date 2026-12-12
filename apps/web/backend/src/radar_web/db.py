@@ -71,13 +71,19 @@ CREATE TABLE IF NOT EXISTS watched_hosts (
     source TEXT NOT NULL,            -- manual | discovered
     added_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS chaos_scenarios (
+    id TEXT PRIMARY KEY,             -- U-<8 znaků> (spec 61)
+    scenario_json TEXT NOT NULL,     -- scénář schéma v2 (normalizovaný z validate)
+    source TEXT NOT NULL,            -- user | agent
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 """
 
-JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios", "steps", "context_json"}
+JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios", "steps", "context_json", "scenario_json"}
 
 # Sloupce přidané po první verzi (DB na PVC už existuje): doplní se přes ALTER TABLE.
 MIGRATIONS = {
@@ -93,7 +99,7 @@ MIGRATIONS = {
         "a2a_context_id": "TEXT",    # contextId z odpovědi A2A, navazující dotaz ho posílá
         "steps": "TEXT",             # průběžné kroky během běhu (JSON)
     },
-    "runs": {"external_id": "TEXT"},
+    "runs": {"external_id": "TEXT", "scenario_id": "TEXT"},  # scenario_id: test řízené poruchy (spec 61)
 }
 
 
@@ -150,10 +156,12 @@ class Database:
 
     # ------------------------------------------------------------------ běhy
 
-    def create_run(self, run_id: str, module: str, trigger: str = "manual", external_id: str | None = None) -> None:
+    def create_run(self, run_id: str, module: str, trigger: str = "manual", external_id: str | None = None,
+                   scenario_id: str | None = None) -> None:
         self._exec(
-            "INSERT INTO runs (id, module, status, trigger, started_at, external_id) VALUES (?, ?, 'running', ?, ?, ?)",
-            (run_id, module, trigger, now_iso(), external_id),
+            "INSERT INTO runs (id, module, status, trigger, started_at, external_id, scenario_id) "
+            "VALUES (?, ?, 'running', ?, ?, ?, ?)",
+            (run_id, module, trigger, now_iso(), external_id, scenario_id),
         )
 
     def finish_run(self, run_id: str, result: dict | None, error: str | None = None) -> None:
@@ -171,7 +179,7 @@ class Database:
         )
 
     def list_runs(self, module: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
-        cols = "id, module, status, trigger, started_at, finished_at, summary, error"
+        cols = "id, module, status, trigger, started_at, finished_at, summary, error, scenario_id"
         if module:
             return self._all(
                 f"SELECT {cols} FROM runs WHERE module = ? ORDER BY started_at DESC LIMIT ?", (module, limit)
@@ -180,6 +188,37 @@ class Database:
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         return self._one("SELECT * FROM runs WHERE id = ?", (run_id,))
+
+    def last_runs_by_scenario(self, module: str = "chaos-check", limit: int = 300) -> dict[str, dict[str, Any]]:
+        """Poslední běh každého scénáře (starší běhy bez scenario_id podle result.scenario.id)."""
+        out: dict[str, dict[str, Any]] = {}
+        for r in self._all("SELECT * FROM runs WHERE module = ? ORDER BY started_at DESC, rowid DESC LIMIT ?",
+                           (module, limit)):
+            sid = r.get("scenario_id") or ((r.get("result") or {}).get("scenario") or {}).get("id")
+            if sid and sid not in out:
+                out[sid] = r
+        return out
+
+    # ------------------------------------------------------------------ uložené testy řízené poruchy (spec 61)
+
+    def list_chaos_scenarios(self) -> list[dict[str, Any]]:
+        return self._all("SELECT * FROM chaos_scenarios ORDER BY created_at, rowid")
+
+    def get_chaos_scenario(self, scenario_id: str) -> dict[str, Any] | None:
+        return self._one("SELECT * FROM chaos_scenarios WHERE id = ?", (scenario_id,))
+
+    def add_chaos_scenario(self, scenario_id: str, scenario: dict[str, Any], source: str) -> dict[str, Any]:
+        self._exec(
+            "INSERT INTO chaos_scenarios (id, scenario_json, source, created_at) VALUES (?, ?, ?, ?)",
+            (scenario_id, json.dumps(scenario, ensure_ascii=False), source, now_iso()),
+        )
+        return self.get_chaos_scenario(scenario_id)  # type: ignore[return-value]
+
+    def remove_chaos_scenario(self, scenario_id: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM chaos_scenarios WHERE id = ?", (scenario_id,))
+            self._conn.commit()
+            return cur.rowcount > 0
 
     # ------------------------------------------------------------------ vyšetřování
 
