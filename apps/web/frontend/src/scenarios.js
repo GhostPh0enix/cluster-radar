@@ -18,6 +18,8 @@ export const DEMO_SERVICES = [
   svc("payments/payments", "Platby", "Kyverno pci-default-deny vytvoří default-deny (namespace compliance: pci).", "kyverno_policy", "S08"),
   svc("shop/recommendations", "Doporučení", "Odpověď za 12 s, scrapeTimeout 10 s.", "scrape_timeout", "S09"),
   svc("shop/inventory", "Sklad", "Selector Service app: inventory-v2.", "no_endpoints", "S10"),
+  svc("orders/orders-api", "API objednávek (cíl řízené poruchy)", "Nic, zdravá služba se 2 replikami.", "no_problem", "S00"),
+  svc("orders/order-worker", "Zpracování objednávek (cíl řízené poruchy)", "Nic, zdravá služba se 2 replikami.", "no_problem", "S00"),
 ];
 
 const host = (id, source, broken, result, rootCause, pattern, question) => ({

@@ -642,6 +642,7 @@ def measure_answer(expected: str) -> dict[str, Any]:
 DEMO_SERVICES = [
     "shop/storefront", "shop/catalog", "shop/reviews", "shop/cart", "notifications/mailer", "search/search-api",
     "search/indexer", "checkout/checkout", "payments/payments", "shop/recommendations", "shop/inventory",
+    "orders/orders-api", "orders/order-worker",
 ]
 
 SEED_CHATS = [

@@ -116,6 +116,8 @@ DEMO_SERVICES_FIRST_FAIL: dict[str, tuple[str, str] | None] = {
     "payments/payments": ("target_healthy", "Target je down: context deadline exceeded."),
     "shop/recommendations": ("target_healthy", "Target je down: context deadline exceeded."),
     "shop/inventory": ("endpoints_ready", "Service nemá žádnou ready adresu (selector app: inventory-v2, pody mají app: inventory)."),
+    "orders/orders-api": None,
+    "orders/order-worker": None,
 }
 
 
