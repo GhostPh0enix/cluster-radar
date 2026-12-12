@@ -5,6 +5,7 @@ description = "Cluster Radar module 1: TLS certificate check for Ingress and Gat
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "cryptography>=42",
+    "fastmcp==4.2.0",
     "kubernetes>=31",
     "starlette>=0.40",
     "uvicorn>=0.30",

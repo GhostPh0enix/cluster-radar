@@ -9,9 +9,58 @@ Bez AI. V clusteru nic nemění. Z Secretu čte jen `tls.crt`, nikdy `tls.key`, 
 Pozn.: Kubernetes API neumí vrátit jen jeden klíč Secretu. `read_namespaced_secret` proto načte do paměti celý Secret
 (včetně `tls.key`); kód z něj okamžitě vezme jen `data["tls.crt"]` a objekt zahodí. Klíč se nikam nepředává ani neloguje.
 
-- Port `8080`: `POST /api/v1/run`, `GET /healthz`, `GET /metrics`.
+- Port `8080`: HTTP API, `/metrics` a MCP `/mcp` v jednom procesu (i s plánovačem), viz níže.
 - CLI: `cert-check run [--namespace X] [--compact]` → JSON běhu na stdout, logy na stderr. Exit `0` = běh proběhl (bez ohledu na nálezy), `2` = běh nešel provést (např. chybí RBAC).
 - Logy: 1 řádek = 1 JSON objekt (server na stdout).
+
+## HTTP API (port 8080)
+
+| Metoda a cesta | Tělo | Odpověď |
+|---|---|---|
+| `POST /api/v1/run` | `{"namespace": null, "hosts": null}` (obojí volitelné, prázdné tělo = vše) | JSON běhu (spec 01). `hosts` = jen cíle s těmito hosty (wildcard `*.a.cz` povolen, max 1000). |
+| `GET /api/v1/targets` | – | `{"targets": [{"kind", "namespace", "name", "host"}]}`: hosty z Ingress a Gateway, 1 položka na objekt + host, seřazeno podle hostu. Bez jmen Secretů. |
+| `POST /api/v1/check-host` | `{"host": "shop.example.cz", "port": 443}` (`port` volitelný) | JSON běhu pro jeden host + `certificate` (spec 21, viz níže). |
+| `GET /healthz` | – | `ok` |
+| `GET /metrics` | – | Prometheus metriky posledního celého běhu |
+| `/mcp` | MCP streamable HTTP | nástroje níže |
+
+Chyby: `400 {"error": …}` = špatný vstup (tělo není JSON objekt, `namespace` není jméno namespace, `host` není DNS
+jméno podle RFC 1123 nebo je delší než 253 znaků, `port` není celé číslo 1–65535, `hosts` není seznam DNS jmen).
+`500 {"error": …}` = nešlo načíst cíle (např. chybí RBAC).
+
+**`check-host`** (spec 21):
+- Host je mezi cíli v clusteru → CC1–CC6 pro každý cíl s tímto hostem (víc cílů = víc položek v `targets[]`).
+  Když přesný host v clusteru není, ale pokrývá ho wildcard cíl (`*.example.cz`), zkontroluje se tento cíl
+  s konkrétním hostem.
+- Host není v clusteru → `target` = `{"kind": "External", "namespace": "", "name": <host>, "host": <host>}` a jen
+  síťové kontroly: `dns_resolve`; `tls_match` = server vrací pro host platný certifikát (host v SAN, platí podle
+  dat, bez porovnání se Secretem a bez ověření řetězce); `secret_validity` = dny do vypršení certifikátu serveru
+  (stejné prahy jako CC2, evidence `source: tls`); `http_reachable`. `secret_present` a `alert_present` = `skip`
+  a do „x/y prošlo“ se nepočítají. Handshake selže → `secret_validity` `skip`.
+- `port` platí pro TLS handshake i HTTP (CC4, CC5). Běží mimo zámek běhů a nemění `/metrics`.
+- `certificate` = certifikát, který vrátil server (`source: server`). Když se na server nedostal (DNS, CC1 fail),
+  leaf ze Secretu (`source: secret`), jinak `null`. Jen veřejná pole:
+
+```json
+{"subject": "CN=shop.gphoenix.eu", "issuer": "CN=R11,O=Let's Encrypt,C=US", "san": ["shop.gphoenix.eu"],
+ "not_before": "2026-12-01T00:00:00Z", "not_after": "2027-03-01T00:00:00Z", "days_left": 79,
+ "serial": "4A3F…", "sha256": "AB12…", "self_signed": false, "source": "server"}
+```
+
+`serial` a `sha256` jsou hex velkými písmeny (`sha256` bez prefixu `sha256=`, který používá evidence).
+Nikdy PEM, privátní klíč, `data` Secretu ani tokeny (hlídá test `test_tools_spec21.py`).
+
+## MCP nástroje (`/mcp`, streamable HTTP, FastMCP)
+
+Pro agenta `radar` (spec 42). Kagent `RemoteMCPServer` → `http://cert-check.cluster-radar.svc:8080/mcp`.
+
+| Nástroj | Parametry | Vrací |
+|---|---|---|
+| `cert_list_targets` | – | jako `GET /api/v1/targets` |
+| `cert_check_host` | `host: str, port: int = 443` | jako `POST /api/v1/check-host` |
+| `cert_check_cluster` | `namespace: str \| None = None` | jako `POST /api/v1/run` (evidence max 2000 znaků; celý běh aktualizuje `/metrics`) |
+
+Špatný vstup nebo chyba načtení cílů → `{"error": "…"}` místo výsledku. Nástroje nic nemění a nevracejí tajná data.
 
 ## Proměnné prostředí
 

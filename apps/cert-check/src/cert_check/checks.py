@@ -1,4 +1,5 @@
-"""Checks CC1–CC5 (spec 20). Each returns a finding dict (spec 01) plus data for later checks."""
+"""Checks CC1–CC6 (spec 20), network-only variant for hosts outside the cluster (spec 21).
+Each returns a finding dict (spec 01) plus data for later checks."""
 
 import socket
 import ssl
@@ -83,13 +84,16 @@ def cc1_secret_present(t: Target, kube) -> tuple[dict, CertData | None]:
 
 # --- CC2 ---------------------------------------------------------------------------------------
 
-def cc2_secret_validity(t: Target, cd: CertData, now: datetime | None = None) -> dict:
+def cc2_secret_validity(t: Target, cd: CertData, now: datetime | None = None,
+                        source: str = "k8s", query: str | None = None) -> dict:
+    """`source`/`query` of the evidence: the Secret by default, `tls` for a host outside the cluster
+    (spec 21: validity is then taken from the server certificate)."""
     c = "secret_validity"
     now = now or datetime.now(timezone.utc)
     days = certs.days_left(cd.leaf, now)
     in_san = certs.host_in_san(t.host, cd.leaf)
     sans = certs.san_dns_names(cd.leaf)
-    ev = [("k8s", f"secret {t.secret_ref} tls.crt notAfter, SAN",
+    ev = [(source, query or f"secret {t.secret_ref} tls.crt notAfter, SAN",
            f"notBefore={_iso(cd.leaf.not_valid_before_utc)}, notAfter={_iso(cd.not_after)}, "
            f"days_left={days}, SAN={','.join(sans) or '-'}")]
     problems = []
@@ -180,24 +184,60 @@ def _err(e: BaseException) -> str:
 
 # --- CC4 ---------------------------------------------------------------------------------------
 
-def cc4_tls_match(t: Target, ip: str, cd: CertData, cfg: Config) -> dict:
+def server_cert(ip: str, t: Target, cfg: Config) -> x509.Certificate:
+    """Leaf certificate the server sends for SNI = host. Raises OSError/ssl.SSLError, ValueError (no cert)."""
+    with _connect(ip, cfg.tls_port, t.host, cfg.timeout_s) as s:
+        der = s.getpeercert(binary_form=True)
+    if not der:
+        raise ValueError("server neposlal certifikát")
+    return certs.load_der(der)
+
+
+def cc4_tls_match(t: Target, ip: str, cd: CertData, cfg: Config) -> tuple[dict, x509.Certificate | None]:
+    """Returns the finding and the server certificate (None if the handshake failed)."""
     c = "tls_match"
     q = f"handshake {_addr(ip, cfg.tls_port)} SNI={t.host}"
     secret_ev = ("k8s", f"secret {t.secret_ref} tls.crt", cd.fingerprint)
     try:
-        with _connect(ip, cfg.tls_port, t.host, cfg.timeout_s) as s:
-            der = s.getpeercert(binary_form=True)
+        srv = server_cert(ip, t, cfg)
     except (OSError, ssl.SSLError) as e:
         return finding(t, c, "fail", f"TLS handshake na {_addr(ip, cfg.tls_port)} selhal.",
-                       [("tls", q, _err(e)), secret_ev])
-    if not der:
-        return finding(t, c, "fail", "Server neposlal certifikát.", [("tls", q, "no certificate"), secret_ev])
-    srv = certs.load_der(der)
+                       [("tls", q, _err(e)), secret_ev]), None
+    except ValueError:
+        return finding(t, c, "fail", "Server neposlal certifikát.", [("tls", q, "no certificate"), secret_ev]), None
     srv_fp = certs.fingerprint(srv)
     ev = [("tls", q, f"{srv_fp}, notAfter={_iso(certs.not_after(srv))}"), secret_ev]
     if srv_fp != cd.fingerprint:
-        return finding(t, c, "fail", "Služba vrací jiný certifikát, než je v Secretu.", ev)
-    return finding(t, c, "pass", "Služba vrací certifikát ze Secretu.", ev)
+        return finding(t, c, "fail", "Služba vrací jiný certifikát, než je v Secretu.", ev), srv
+    return finding(t, c, "pass", "Služba vrací certifikát ze Secretu.", ev), srv
+
+
+def cc4_server_valid(t: Target, ip: str, cfg: Config,
+                     now: datetime | None = None) -> tuple[dict, x509.Certificate | None]:
+    """Spec 21, host outside the cluster: tls_match = the server returns a valid certificate for the host
+    (dates and SAN; no Secret to compare with, no chain verification as in spec 20)."""
+    c = "tls_match"
+    now = now or datetime.now(timezone.utc)
+    q = f"handshake {_addr(ip, cfg.tls_port)} SNI={t.host}"
+    try:
+        srv = server_cert(ip, t, cfg)
+    except (OSError, ssl.SSLError) as e:
+        return finding(t, c, "fail", f"TLS handshake na {_addr(ip, cfg.tls_port)} selhal.", [("tls", q, _err(e))]), None
+    except ValueError:
+        return finding(t, c, "fail", "Server neposlal certifikát.", [("tls", q, "no certificate")]), None
+    sans = certs.san_dns_names(srv)
+    ev = [("tls", q, f"{certs.fingerprint(srv)}, notBefore={_iso(srv.not_valid_before_utc)}, "
+                     f"notAfter={_iso(certs.not_after(srv))}, SAN={','.join(sans) or '-'}")]
+    problems = []
+    if not certs.host_in_san(t.host, srv):
+        problems.append(f"host {t.host} není v SAN")
+    if srv.not_valid_before_utc > now:
+        problems.append("certifikát ještě neplatí")
+    if certs.not_after(srv) < now:
+        problems.append("certifikát vypršel")
+    if problems:
+        return finding(t, c, "fail", f"Server vrací neplatný certifikát: {', '.join(problems)}.", ev), srv
+    return finding(t, c, "pass", f"Server vrací platný certifikát pro host {t.host}.", ev), srv
 
 
 # --- CC5 ---------------------------------------------------------------------------------------
@@ -242,6 +282,11 @@ def cc5_http_reachable(t: Target, ip: str, cfg: Config) -> dict:
 
 def skipped(t: Target, check: str, because: str) -> dict:
     return finding(t, check, "skip", f"Přeskočeno, protože neprošla kontrola {because}.")
+
+
+def not_in_cluster(t: Target, check: str) -> dict:
+    """Spec 21: host outside the cluster has no Secret and no cluster alert to check."""
+    return finding(t, check, "skip", "Přeskočeno, host není v clusteru (žádný Ingress ani Gateway).")
 
 
 SOURCE = {"secret_present": "k8s", "secret_validity": "k8s", "dns_resolve": "dns",

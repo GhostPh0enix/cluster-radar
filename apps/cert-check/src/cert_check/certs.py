@@ -83,3 +83,34 @@ def host_matches(host: str, pattern: str) -> bool:
 
 def host_in_san(host: str, cert: x509.Certificate) -> bool:
     return any(host_matches(host, p) for p in san_dns_names(cert))
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def is_self_signed(cert: x509.Certificate) -> bool:
+    if cert.subject != cert.issuer:
+        return False
+    try:
+        cert.verify_directly_issued_by(cert)
+    except Exception:  # unsupported key type, bad signature, ...
+        return False
+    return True
+
+
+def public_info(cert: x509.Certificate, source: str, now: datetime | None = None) -> dict:
+    """Public certificate fields only (spec 21). Never PEM/DER, never a key, never Secret data.
+    `source` = `server` (certificate from the TLS handshake) or `secret` (leaf from tls.crt)."""
+    return {
+        "subject": cert.subject.rfc4514_string(),
+        "issuer": cert.issuer.rfc4514_string(),
+        "san": san_dns_names(cert),
+        "not_before": _iso(cert.not_valid_before_utc),
+        "not_after": _iso(not_after(cert)),
+        "days_left": days_left(cert, now),
+        "serial": format(cert.serial_number, "X"),
+        "sha256": cert.fingerprint(hashes.SHA256()).hex().upper(),
+        "self_signed": is_self_signed(cert),
+        "source": source,
+    }
