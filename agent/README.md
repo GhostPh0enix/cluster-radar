@@ -26,6 +26,16 @@ měření (spec 31) a tlačítko „Proč?“.
 - Kvůli certifikátům má `kagent-tools-ro` navíc čtení Ingress, Gateway API (`gateways`, `httproutes`,
   `referencegrants`) a cert-manager (`certificates`, `certificaterequests`, `issuers`, `clusterissuers`, `orders`,
   `challenges`). Secrety dál ne.
+- **Návrhy testů (spec 61):** na dotaz „otestuj, jestli si všimneme, když…“ / „co když vypadne…“ agent navrhne
+  scénář řízené poruchy, nic nespouští. Najde namespace s labelem `cluster-radar/chaos=allowed`, jejich Service,
+  u výpadku nodu workery (bez control-plane) a PrometheusRule, které poruchu pokryjí. Druh: `PodChaos` (služba
+  spadne), `NodeFailure` (node `auto` nebo jmenovaný worker), `StressChaos` (CPU, paměť), `NetworkPolicy` (odříznutá
+  síť). Výstup: `topic: chaos`, `root_cause: "chaos_proposal"` a navíc pole `chaos_proposal` = scénář v2 bez `id`,
+  `source: agent`. Když žádné pravidlo poruchu nepokryje, `expected_result: fail` (slepé místo). Tvrdá pravidla
+  v promptu: jen namespace s labelem, nikdy control-plane, max 5 služeb a 5 min. Skutečná pojistka je validace
+  v chaos-check (`POST /api/v1/validate`), web před spuštěním vždy validuje a chce potvrzení. Kvůli tomu má
+  `kagent-tools-ro` navíc čtení `nodes` (get/list/watch). Výsledek proběhlého testu agent vysvětluje jako dřív
+  (`alert_ok`, `alert_missing_rule`, `alert_threshold`).
 - **Pozor:** nedostupný MCP server shodí celý běh agenta („failed to init MCP session“). `cert-check` s endpointem
   `/mcp` (spec 21) musí být nasazený dřív než `radar`. Do té doby `radar` neodpoví, `scrape-investigator` funguje dál
   (cert-check nepoužívá).

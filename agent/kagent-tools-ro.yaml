@@ -14,6 +14,10 @@ rules:
   - apiGroups: [""]
     resources: [pods, pods/log, services, endpoints, namespaces, events]
     verbs: [get, list, watch]
+  # Agent radar (spec 61), návrh testu NodeFailure: workery vs. control-plane, Ready, schedulable. Jen čtení.
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch]
   - apiGroups: [discovery.k8s.io]
     resources: [endpointslices]
     verbs: [get, list, watch]
