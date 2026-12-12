@@ -49,7 +49,7 @@ Veřejná IP ingress LB `78.128.235.166`. Listenery Gateway `radar` jsou v infra
 | `logs.gphoenix.eu` | Ingress `logging/loki-ingest` | `logging/logs-tls`, Let's Encrypt; Gateway ale vrací `shop-tls` | klient dostane chybu názvu hostu: Gateway vrací certifikát pro `shop` | fail (TLS, u cíle z Gateway i SAN) | C04 |
 | `api.gphoenix.eu` | Gateway → HTTPRoute `api` → `inventory` | `shop/api-tls`, Let's Encrypt | Service bez endpointů, HTTP 503 | fail (HTTP) | C05 |
 | `admin.gphoenix.eu` | Ingress `shop/admin` | `shop/admin-tls` neexistuje | chybí Secret | fail (Secret) | C06 |
-| `metrics.internal.gphoenix.eu` | Ingress `shop/internal-metrics` | `shop/internal-metrics-tls`, interní CA | host nemá DNS záznam | fail (DNS) | C07 |
+| `metrics.prazirna.internal` | Ingress `shop/internal-metrics` | `shop/internal-metrics-tls`, interní CA | host nemá DNS záznam | fail (DNS) | C07 |
 
 ### DNS záznamy (Cloudflare, vytváří Jakub)
 
@@ -57,7 +57,7 @@ Typ **A**, **DNS only** (ne proxy), hodnota `78.128.235.166`:
 
 `shop`, `status`, `legacy`, `pay`, `api`, `logs`, `admin` (`.gphoenix.eu`)
 
-`metrics.internal.gphoenix.eu` **nesmí existovat** (ani wildcard `*.gphoenix.eu` nebo `*.internal.gphoenix.eu`,
+`metrics.prazirna.internal` **nesmí existovat** (ani wildcard `*.gphoenix.eu` nebo `*.internal.gphoenix.eu`,
 který by ho přeložil). Let's Encrypt používá DNS-01, takže `payments.gphoenix.eu` záznam A nepotřebuje.
 
 ## Grafana

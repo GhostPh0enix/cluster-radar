@@ -41,7 +41,7 @@ spec:
         paths:
           - {path: /, pathType: Prefix, backend: {service: {name: storefront, port: {number: 9898}}}}
 ---
-# C07: interní metriky. Host metrics.internal.gphoenix.eu nemá DNS záznam (jen interní DNS, které neexistuje).
+# C07: interní metriky. Host metrics.prazirna.internal nemá DNS záznam (jen interní DNS, které neexistuje).
 # Secret internal-metrics-tls vytváří interní CA (internal-ca.yaml).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -52,10 +52,10 @@ metadata:
   namespace: shop
 spec:
   tls:
-    - hosts: [metrics.internal.gphoenix.eu]
+    - hosts: [metrics.prazirna.internal]
       secretName: internal-metrics-tls
   rules:
-    - host: metrics.internal.gphoenix.eu
+    - host: metrics.prazirna.internal
       http:
         paths:
           - {path: /, pathType: Prefix, backend: {service: {name: storefront, port: {number: 9898}}}}

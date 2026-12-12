@@ -28,7 +28,7 @@ ORG = "Prazirna s.r.o."
 CERTS = {
     "status-tls": (f"status.{DOMAIN}", NOW - 355 * DAY, NOW + 10 * DAY),           # C01 vyprší za 10 dní
     "legacy-tls": (f"legacy.{DOMAIN}", NOW - 367 * DAY, NOW - 2 * DAY),            # C02 vypršel před 2 dny
-    "internal-metrics-tls": (f"metrics.internal.{DOMAIN}", NOW - 30 * DAY, NOW + 335 * DAY),  # C07 host bez DNS
+    "internal-metrics-tls": ("metrics.prazirna.internal", NOW - 30 * DAY, NOW + 335 * DAY),  # C07 host bez DNS
     # C06 Secret admin-tls schválně neexistuje.
 }
 

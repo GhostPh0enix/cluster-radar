@@ -46,7 +46,7 @@ neumí (vypršení), řeší self-signed certifikát „interní CA“ (`scenari
 | `logs.gphoenix.eu` | Ingress `logging/loki-ingest` se Secretem z cert-manageru, Gateway listener vrací `shop-tls` (certifikát pro shop) | fail (TLS nesedí, klient vidí chybu hostu) | C04 |
 | `api.gphoenix.eu` | Gateway, HTTPRoute → `shop/inventory` (bez endpointů) | Let's Encrypt v pořádku, HTTP 503 | fail (HTTP) | C05 |
 | `admin.gphoenix.eu` | Ingress odkazuje na neexistující Secret `admin-tls` | fail (Secret) | C06 |
-| `metrics.internal.gphoenix.eu` | Ingress, host bez DNS záznamu | fail (DNS) | C07 |
+| `metrics.prazirna.internal` | Ingress, host bez DNS záznamu | fail (DNS) | C07 |
 
 Listenery Gateway `radar` jsou v infra repu (`platform/manifests/ingress/gateway.yaml`). Ingressy, HTTPRoute,
 Certificate a Secrety v `scenarios/demo/certs/`.
