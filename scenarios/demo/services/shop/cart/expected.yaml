@@ -1,0 +1,6 @@
+id: demo-cart
+set: demo
+pattern: S03
+question: "Ze služby cart v namespace shop nechodí metriky. Proč?"
+root_cause: monitor_port_mismatch
+scrape_check_first_fail: SC4

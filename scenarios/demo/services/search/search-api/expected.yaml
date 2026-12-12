@@ -1,0 +1,6 @@
+id: demo-search-api
+set: demo
+pattern: S05
+question: "Ze služby search-api v namespace search nechodí metriky. Proč?"
+root_cause: wrong_metrics_path
+scrape_check_first_fail: SC7

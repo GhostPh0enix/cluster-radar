@@ -1,0 +1,22 @@
+# Namespace logging: jen Ingress loki-ingest a jeho certifikát (Loki sám běží v monitoring, infra repo).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: logging
+  labels:
+    cluster-radar/demo: "true"
+    app.kubernetes.io/part-of: prazirna
+---
+# C04: platný certifikát Let's Encrypt pro logs.gphoenix.eu. Gateway ho ale nepoužívá (vrací shop-tls).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: logs-tls
+  namespace: logging
+spec:
+  secretName: logs-tls
+  issuerRef:
+    name: letsencrypt
+    kind: ClusterIssuer
+  dnsNames:
+    - logs.gphoenix.eu

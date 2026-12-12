@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Namespace payments: platby (PCI). Bez `namespace:` na této úrovni: GeneratingPolicy je cluster-scoped CRD
+# a kustomize by ji jinak označil namespacem (stejně jako S08). Namespace služby nastavuje payments/.
+resources:
+  - namespace.yaml
+  - payments
+  - pci-default-deny.yaml
+  - kyverno-rbac.yaml

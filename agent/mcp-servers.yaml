@@ -22,3 +22,16 @@ spec:
   protocol: STREAMABLE_HTTP
   timeout: 60s
   sseReadTimeout: 5m0s
+---
+# Agent radar (spec 42). cert-check musí mít /mcp (spec 21) dřív, než se radar spustí, jinak běh radaru selže.
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: cert-check
+  namespace: kagent
+spec:
+  description: Kontrola certifikátů (nástroje cert_list_targets, cert_check_host, cert_check_cluster), jen čtení, bez tajných dat
+  url: http://cert-check.cluster-radar.svc:8080/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 60s
+  sseReadTimeout: 5m0s

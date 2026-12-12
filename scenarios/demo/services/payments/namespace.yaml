@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+  labels:
+    cluster-radar/demo: "true"
+    app.kubernetes.io/part-of: prazirna
+    # PCI DSS: Kyverno GeneratingPolicy pci-default-deny sem vygeneruje default-deny NetworkPolicy.
+    compliance: pci

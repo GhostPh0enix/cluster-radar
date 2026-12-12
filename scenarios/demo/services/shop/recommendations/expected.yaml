@@ -1,0 +1,6 @@
+id: demo-recommendations
+set: demo
+pattern: S09
+question: "Ze služby recommendations v namespace shop nechodí metriky. Proč?"
+root_cause: scrape_timeout
+scrape_check_first_fail: SC7

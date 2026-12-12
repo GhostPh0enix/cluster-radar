@@ -1,0 +1,28 @@
+# Demo prostředí (spec 32): e-shop Pražírna, namespace shop, checkout, payments, search, notifications, logging.
+# Stejné poruchy jako scénáře S00–S10 a C00–C07, ale realistická jména a domény *.gphoenix.eu.
+# Wave 3 jako scénáře: závisí jen na infra (kps, Kyverno, Cilium, cert-manager, Gateway radar).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-radar-demo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.com/Gh0stPh0enix/cluster-radar.git
+    targetRevision: main
+    path: scenarios/demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-radar
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # ServiceMonitor (kps), GeneratingPolicy (Kyverno), Certificate (cert-manager), HTTPRoute (Gateway API) jsou CRD z infra repa.
+      - SkipDryRunOnMissingResource=true
+  # NetworkPolicy default-deny-ingress v payments vytváří Kyverno (generate), ArgoCD ji nespravuje.
+  # Secrety s certifikáty vytváří cert-manager a Job internal-ca-certs, ArgoCD je nespravuje.

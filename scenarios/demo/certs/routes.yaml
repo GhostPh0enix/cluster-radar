@@ -1,0 +1,46 @@
+# Cesty z Gateway radar (envoy-gateway-system, listenery https-* v infra repu) do namespace shop.
+# Listenery mají hostname, HTTPRoute ho proto neopakuje. allowedRoutes listenerů pouští jen namespace shop.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: radar-gateway-tls
+  namespace: shop
+spec:
+  # Listenery Gateway radar smí použít Secrety z namespace shop (shop-tls, status-tls, legacy-tls, pay-tls, api-tls).
+  from:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: envoy-gateway-system
+  to:
+    - group: ""
+      kind: Secret
+---
+# Web obchodu na všech hostech kromě api (C00 shop, C01 status, C02 legacy, C03 pay, C04 logs).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: storefront
+  namespace: shop
+spec:
+  parentRefs:
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-shop}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-status}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-legacy}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-pay}
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-logs}
+  rules:
+    - backendRefs:
+        - {name: storefront, port: 9898}
+---
+# C05: API skladu. Service inventory nemá endpointy (selector app: inventory-v2, vzor S10), Envoy vrací 503.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api
+  namespace: shop
+spec:
+  parentRefs:
+    - {name: radar, namespace: envoy-gateway-system, sectionName: https-api}
+  rules:
+    - backendRefs:
+        - {name: inventory, port: 9898}

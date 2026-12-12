@@ -1,0 +1,47 @@
+# Certifikáty Let's Encrypt (cert-manager, ClusterIssuer letsencrypt, DNS-01 přes Cloudflare).
+# Jména Secretů jsou pevná: listenery Gateway radar v infra repu (platform/manifests/ingress/gateway.yaml)
+# na ně odkazují (certificateRefs v namespace shop).
+
+# C00: web obchodu. Listener https-logs (logs.gphoenix.eu) používá taky shop-tls, proto je logs v SAN:
+# cíl z Gateway pro logs projde a porucha logs je jen „Ingress tvrdí jiný certifikát“ (C04).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: shop-tls
+  namespace: shop
+spec:
+  secretName: shop-tls
+  issuerRef:
+    name: letsencrypt
+    kind: ClusterIssuer
+  dnsNames:
+    - shop.gphoenix.eu
+    - logs.gphoenix.eu
+---
+# C05: API skladu. Certifikát v pořádku, ale HTTPRoute api vede na Service inventory bez endpointů (HTTP 503).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: api-tls
+  namespace: shop
+spec:
+  secretName: api-tls
+  issuerRef:
+    name: letsencrypt
+    kind: ClusterIssuer
+  dnsNames:
+    - api.gphoenix.eu
+---
+# C03: platební brána běží na pay.gphoenix.eu, certifikát ale někdo objednal pro starou doménu payments.gphoenix.eu.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pay-tls
+  namespace: shop
+spec:
+  secretName: pay-tls
+  issuerRef:
+    name: letsencrypt
+    kind: ClusterIssuer
+  dnsNames:
+    - payments.gphoenix.eu
