@@ -43,7 +43,7 @@ neumí (vypršení), řeší self-signed certifikát „interní CA“ (`scenari
 | `status.gphoenix.eu` | Gateway | self-signed, vyprší za 10 dní | warn (platnost) | C01 |
 | `legacy.gphoenix.eu` | Gateway | self-signed, vypršel před 2 dny | fail (platnost, TLS, HTTP) | C02 |
 | `pay.gphoenix.eu` | Gateway | Let's Encrypt, ale vystavený pro `payments.gphoenix.eu` | fail (host není v SAN) | C03 |
-| `logs.gphoenix.eu` | Ingress `loki-ingest` se Secretem z cert-manageru, Gateway vrací jiný certifikát | fail (TLS nesedí) | C04 |
+| `logs.gphoenix.eu` | Ingress `logging/loki-ingest` se Secretem z cert-manageru, Gateway listener vrací `shop-tls` (certifikát pro shop) | fail (TLS nesedí, klient vidí chybu hostu) | C04 |
 | `api.gphoenix.eu` | Gateway, HTTPRoute → `shop/inventory` (bez endpointů) | Let's Encrypt v pořádku, HTTP 503 | fail (HTTP) | C05 |
 | `admin.gphoenix.eu` | Ingress odkazuje na neexistující Secret `admin-tls` | fail (Secret) | C06 |
 | `metrics.internal.gphoenix.eu` | Ingress, host bez DNS záznamu | fail (DNS) | C07 |

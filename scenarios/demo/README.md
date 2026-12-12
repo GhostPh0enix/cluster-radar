@@ -42,11 +42,11 @@ Veřejná IP ingress LB `78.128.235.166`. Listenery Gateway `radar` jsou v infra
 
 | Host | Zdroj | Certifikát (Secret) | Stav | Očekávání | Vzor |
 |---|---|---|---|---|---|
-| `shop.gphoenix.eu` | Gateway → HTTPRoute `storefront` | `shop/shop-tls`, Let's Encrypt (SAN `shop` a `logs`) | v pořádku | pass | C00 |
+| `shop.gphoenix.eu` | Gateway → HTTPRoute `storefront` | `shop/shop-tls`, Let's Encrypt | v pořádku | pass | C00 |
 | `status.gphoenix.eu` | Gateway → `storefront` | `shop/status-tls`, interní CA | vyprší za 10 dní | warn (platnost) | C01 |
 | `legacy.gphoenix.eu` | Gateway → `storefront` | `shop/legacy-tls`, interní CA | vypršel před 2 dny | fail (platnost, TLS, HTTP) | C02 |
 | `pay.gphoenix.eu` | Gateway → `storefront` | `shop/pay-tls`, Let's Encrypt pro `payments.gphoenix.eu` | host není v SAN | fail (SAN) | C03 |
-| `logs.gphoenix.eu` | Ingress `logging/loki-ingest` | `logging/logs-tls`, Let's Encrypt; Gateway ale vrací `shop-tls` | TLS nesedí (cíl z Gateway projde) | fail (TLS) | C04 |
+| `logs.gphoenix.eu` | Ingress `logging/loki-ingest` | `logging/logs-tls`, Let's Encrypt; Gateway ale vrací `shop-tls` | klient dostane chybu názvu hostu: Gateway vrací certifikát pro `shop` | fail (TLS, u cíle z Gateway i SAN) | C04 |
 | `api.gphoenix.eu` | Gateway → HTTPRoute `api` → `inventory` | `shop/api-tls`, Let's Encrypt | Service bez endpointů, HTTP 503 | fail (HTTP) | C05 |
 | `admin.gphoenix.eu` | Ingress `shop/admin` | `shop/admin-tls` neexistuje | chybí Secret | fail (Secret) | C06 |
 | `metrics.internal.gphoenix.eu` | Ingress `shop/internal-metrics` | `shop/internal-metrics-tls`, interní CA | host nemá DNS záznam | fail (DNS) | C07 |

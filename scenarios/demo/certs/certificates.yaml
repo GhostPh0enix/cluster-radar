@@ -2,8 +2,8 @@
 # Jména Secretů jsou pevná: listenery Gateway radar v infra repu (platform/manifests/ingress/gateway.yaml)
 # na ně odkazují (certificateRefs v namespace shop).
 
-# C00: web obchodu. Listener https-logs (logs.gphoenix.eu) používá taky shop-tls, proto je logs v SAN:
-# cíl z Gateway pro logs projde a porucha logs je jen „Ingress tvrdí jiný certifikát“ (C04).
+# C00: web obchodu. Listener https-logs (logs.gphoenix.eu) záměrně vrací taky shop-tls, který logs v SAN nemá:
+# klient na logs dostane skutečnou chybu názvu hostu, i když Ingress loki-ingest má platný logs-tls (C04).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -16,7 +16,6 @@ spec:
     kind: ClusterIssuer
   dnsNames:
     - shop.gphoenix.eu
-    - logs.gphoenix.eu
 ---
 # C05: API skladu. Certifikát v pořádku, ale HTTPRoute api vede na Service inventory bez endpointů (HTTP 503).
 apiVersion: cert-manager.io/v1
