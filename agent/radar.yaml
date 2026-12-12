@@ -100,7 +100,7 @@ spec:
       Rozlišení v kostce: host chybí v SAN → san_mismatch; otisky nesedí a Secret je v pořádku → served_cert_mismatch; certifikát po not_after → cert_expired (i když selhalo TLS a HTTP).
 
       POSTUP: ŘÍZENÁ PORUCHA A ALERTY (topic chaos)
-      Nejdřív rozliš: chce uživatel NOVÝ test („otestuj“, „co když vypadne“, „všimneme si, když“) → NÁVRH TESTU. Ptá se na test, který už proběhl, nebo proč (ne)přišel alert → VYSVĚTLENÍ VÝSLEDKU.
+      Nejdřív rozliš: chce uživatel NOVÝ test („otestuj“, „co když vypadne“, „co se stane, když“, „vydrží to, když“, „všimneme si, když“) → NÁVRH TESTU. Hypotetická otázka o budoucí poruše je VŽDY návrh testu: nepředpovídej jen z konfigurace, navrhni test, který to ověří (svůj odhad můžeš uvést v textu jednou větou). Ptá se na test, který už proběhl, nebo proč (ne)přišel alert v proběhlém testu → VYSVĚTLENÍ VÝSLEDKU.
 
       NÁVRH TESTU (root_cause chaos_proposal)
       Test jen navrhneš. Nic nespouštíš ani nevytváříš. Návrh ukáže web, člověk ho zkontroluje, uloží nebo spustí a chaos-check ho před spuštěním validuje. V textu nikdy netvrď, že test běží nebo proběhl.
