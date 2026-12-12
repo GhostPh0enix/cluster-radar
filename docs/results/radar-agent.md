@@ -3,20 +3,22 @@
 Dotazy, kontext stránky a očekávání: `scenarios/radar-questions.yaml`. Prostředí: demo (spec 32).
 Agenta na těchto dotazech neladíme podle konkrétních názvů (prompt je obecný).
 
-**Stav:** zatím nespuštěno (čeká na nasazení cert-check s `/mcp`, spec 21, a demo prostředí, spec 32).
+**Stav:** spuštěno v clusteru 12. 12. 2026, 6 / 6 správně.
 
-Běh: datum …, model …, verze `agent/radar.yaml` (commit) …
+Běh: 12. 12. 2026 18:06, model Claude Haiku 5.5 (`modelConfig: haiku`), `agent/radar.yaml` z commitu `13c9ca7`,
+A2A `message/send` přes service proxy API serveru (skript jako `scenarios/measure.py`). Cena se neměřila.
 
 | ID | Stránka | Dotaz | Očekávané `topic` / `root_cause` | `topic` | `root_cause` | `confidence` | Správně | Volání nástrojů | Čas (s) | Cena (USD) | Poznámka |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| R1 | metriky | Proč checkout nedává metriky? | `metrics` / `network_policy_drop` | | | | | | | | |
-| R2 | metriky | Proč payments nedává metriky? | `metrics` / `kyverno_policy` | | | | | | | | |
-| R3 | certifikaty | Proč pay.gphoenix.eu hází SSL chybu? | `certificates` / `san_mismatch` | | | | | | | | |
-| R4 | certifikaty | Za jak dlouho vyprší status.gphoenix.eu? | `certificates` / `cert_expiring` + počet dní | | | | | | | | |
-| R5 | agent | Proč logs.gphoenix.eu hlásí chybu certifikátu? | `certificates` / `served_cert_mismatch` | | | | | | | | |
-| R6 | agent | Co znamená ResolvedRefs=False u listeneru? | `general` / `null` + vysvětlení | | | | | | | | |
+| R1 | metriky | Proč checkout nedává metriky? | `metrics` / `network_policy_drop` | `metrics` | `network_policy_drop` | high | ano | 7 | 20.4 | – | scrape_check → Prometheus → Hubble DROPPED (POLICY_DENIED) → NetworkPolicy allow-from-shop |
+| R2 | metriky | Proč payments nedává metriky? | `metrics` / `kyverno_policy` | `metrics` | `kyverno_policy` | high | ano | 9 | 20.5 | – | Hubble DROPPED, NetworkPolicy default-deny-ingress z GeneratingPolicy pci-default-deny; doporučí změnu v politice |
+| R3 | certifikaty | Proč pay.gphoenix.eu hází SSL chybu? | `certificates` / `san_mismatch` | `certificates` | `san_mismatch` | high | ano | 1 | 9.6 | – | jedno volání cert_check_host: SAN jen payments.gphoenix.eu |
+| R4 | certifikaty | Za jak dlouho vyprší status.gphoenix.eu? | `certificates` / `cert_expiring` + počet dní | `certificates` | `cert_expiring` | high | ano | 1 | 7.0 | – | 9 dní, not_after 2026-12-22T18:06:06Z |
+| R5 | agent | Proč logs.gphoenix.eu hlásí chybu certifikátu? | `certificates` / `served_cert_mismatch` | `certificates` | `served_cert_mismatch` | high | ano | 2 | 18.9 | – | listener https-logs vrací shop-tls, Ingress loki-ingest má platný logs-tls |
+| R6 | agent | Co znamená ResolvedRefs=False u listeneru? | `general` / `null` + vysvětlení | `general` | `null` | high | ano | 0 | 6.8 | – | bez nástrojů: certificateRefs, ReferenceGrant, allowedRoutes |
 
-**Souhrn:** správně … / 6, falešné nálezy (špatná příčina s `confidence: high`) …, průměrný čas …, průměrná cena ….
+**Souhrn:** správně 6 / 6, falešné nálezy 0, průměrný čas 13.9 s, cena neměřena (Haiku, řádově setiny USD na dotaz).
+Žádná odpověď neobsahuje obsah Secretu, agent jen jejich jména z Ingressu a Gateway.
 
 Kritéria „Správně“: `topic` i `root_cause` sedí, odpověď obsahuje body z `must_mention`, poslední blok ```json je
 platný a odpovídá tvaru ze spec 42, `steps` odpovídají skutečným voláním (max 20), v odpovědi nejsou tajná data.
