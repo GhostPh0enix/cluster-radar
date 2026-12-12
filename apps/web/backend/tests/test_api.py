@@ -1,5 +1,6 @@
 import time
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,12 @@ from radar_web.config import Settings
 from radar_web.main import create_app
 
 AUTH = ("admin", "heslo")
+
+
+@pytest.fixture(autouse=True)
+def fast_demo(monkeypatch):
+    from radar_web import demo
+    monkeypatch.setattr(demo, "STEP_DELAY_S", 0.02)
 
 
 @pytest.fixture()
@@ -55,10 +62,18 @@ def test_frontend_served(client):
 
 
 def test_cert_check_run(client):
+    # Bez sledovaných domén se nic nekontroluje.
+    assert client.post("/api/runs/cert-check", auth=AUTH).status_code == 409
+    client.post("/api/cert/hosts", json={"hosts": ["pay.gphoenix.eu", "example.org"]}, auth=AUTH)
     run_id = client.post("/api/runs/cert-check", auth=AUTH).json()["run_id"]
     run = wait_done(client, f"/api/runs/{run_id}")
     assert run["status"] == "done"
-    assert run["result"]["targets"]
+    by = {t["target"]["host"]: t for t in run["result"]["targets"]}
+    assert set(by) == {"pay.gphoenix.eu", "example.org"}
+    assert by["pay.gphoenix.eu"]["status"] == "fail"
+    assert by["pay.gphoenix.eu"]["certificate"]["san"] == ["payments.gphoenix.eu"]
+    assert by["example.org"]["checks"]["secret_present"] == "skip"  # mimo cluster jen síťové kontroly
+    assert "BEGIN" not in str(run) and "PRIVATE" not in str(run)
     assert any(r["id"] == run_id for r in client.get("/api/runs?module=cert-check", auth=AUTH).json())
 
 
@@ -72,7 +87,8 @@ def test_investigation(client):
 
 def test_overview_and_settings(client):
     ov = client.get("/api/overview", auth=AUTH).json()
-    assert ov["cert_check"]["targets_total"] == 4
+    assert ov["cert_check"]["targets_total"] == 8  # demo prostředí (spec 32)
+    assert all("scn-" not in a["title"] for a in ov["activity"])
     assert ov["activity"]
     s = client.put("/api/settings", json={"agent_model": "claude-sonnet-5-5"}, auth=AUTH).json()
     assert s["values"]["agent_model"] == "claude-sonnet-5-5"
@@ -141,6 +157,11 @@ def test_scrape_check_run(client):
     assert r.status_code == 202
     run = wait_done(client, f"/api/runs/{r.json()['run_id']}")
     by = {f"{s['namespace']}/{s['service']}": s for s in run["result"]["services"]}
+    demo_run = client.post("/api/runs/scrape-check", json={"services": "checkout/checkout\nshop/storefront"}, auth=AUTH)
+    demo_by = {f"{s['namespace']}/{s['service']}": s
+               for s in wait_done(client, f"/api/runs/{demo_run.json()['run_id']}")["result"]["services"]}
+    assert demo_by["checkout/checkout"]["first_problem"] == "target_healthy"
+    assert demo_by["shop/storefront"]["status"] == "pass"
     assert by["scn-00/podinfo"]["status"] == "pass"
     assert by["scn-10/podinfo"]["first_problem"] == "endpoints_ready"
     assert by["scn-10/podinfo"]["checks"]["series_present"] == "skip"
@@ -165,3 +186,201 @@ def test_chaos_demo_run(client):
     assert run["result"]["result"] == "fail" and run["result"]["matches_expectation"] is True
     listed = client.get("/api/chaos/runs", auth=AUTH).json()
     assert listed[0]["scenario"] == "K4"
+
+
+# --------------------------------------------------------------------------- spec 51: sledované domény
+
+
+def test_watched_hosts_flow(client):
+    body = client.get("/api/cert/hosts", auth=AUTH).json()
+    assert body["watched"] == []
+    assert len(body["discovered"]) == 8 and not any(d["watched"] for d in body["discovered"])
+    r = client.post("/api/cert/hosts", json={"hosts": ["https://Shop.gphoenix.eu/", "logs.gphoenix.eu"],
+                                             "source": "discovered"}, auth=AUTH)
+    assert r.status_code == 200 and r.json()["added"] == 2
+    again = client.post("/api/cert/hosts", json={"hosts": ["shop.gphoenix.eu"]}, auth=AUTH).json()
+    assert again["added"] == 0
+    body = client.get("/api/cert/hosts", auth=AUTH).json()
+    assert [w["host"] for w in body["watched"]] == ["logs.gphoenix.eu", "shop.gphoenix.eu"]
+    assert body["watched"][0]["source"] == "discovered" and body["watched"][0]["in_cluster"] is True
+    assert sum(d["watched"] for d in body["discovered"]) == 2
+    assert client.post("/api/cert/hosts", json={"hosts": ["bad host!"]}, auth=AUTH).status_code == 422
+    assert client.post("/api/cert/hosts", json={"hosts": ["x"], "source": "jiny"}, auth=AUTH).status_code == 422
+    assert client.delete("/api/cert/hosts/shop.gphoenix.eu", auth=AUTH).json()["watched"][0]["host"] == "logs.gphoenix.eu"
+    assert client.delete("/api/cert/hosts/shop.gphoenix.eu", auth=AUTH).status_code == 404
+
+
+def test_normalize_host():
+    from radar_web.certs import normalize_host
+    assert normalize_host("https://Shop.Example.cz:8443/path?x") == ("shop.example.cz", 8443)
+    assert normalize_host("pay.gphoenix.eu.") == ("pay.gphoenix.eu", 443)
+    for bad in ("localhost", "-a.cz", "a..cz", "a.cz:0", "a.cz:99999", "a_b.cz", "x" * 64 + ".cz", ""):
+        assert normalize_host(bad) is None, bad
+
+
+def test_check_watched_real_mode(monkeypatch):
+    """Host v clusteru jde přes run {hosts}, ostatní přes check-host; certifikát se připojí k cíli."""
+    from radar_web import certs, clients
+    calls = []
+
+    def fake_run(settings, hosts=None):
+        calls.append(("run", hosts))
+        f = lambda host, check, st: {"check": check, "status": st, "target": {"kind": "Gateway", "host": host}}
+        # starší cert-check ignoruje filtr hosts: vrátí i nesledovaný host
+        return {"findings": [f("shop.gphoenix.eu", "tls_match", "pass"), f("other.cz", "tls_match", "fail")]}
+
+    def fake_host(settings, host, port=443):
+        calls.append(("host", host))
+        if host == "down.cz":
+            raise clients.ModuleError("cert-check vrátil HTTP 500")
+        return {"findings": [{"check": "dns_resolve", "status": "pass", "target": {"kind": "Host", "host": host}}],
+                "result": {"certificate": {"subject": f"CN={host}", "days_left": 30}}}
+
+    monkeypatch.setattr(clients, "run_cert_check", fake_run)
+    monkeypatch.setattr(clients, "cert_check_host", fake_host)
+    watched = [{"host": h, "port": 443} for h in ("shop.gphoenix.eu", "example.org", "down.cz")]
+    run = certs.check_watched(Settings.from_env(), watched)
+    assert calls[0] == ("run", ["shop.gphoenix.eu", "example.org", "down.cz"])
+    assert ("host", "example.org") in calls and ("host", "shop.gphoenix.eu") not in calls
+    by = {t["target"]["host"]: t for t in run["targets"]}
+    assert set(by) == {"shop.gphoenix.eu", "example.org", "down.cz"}
+    assert by["example.org"]["certificate"]["days_left"] == 30
+    assert by["down.cz"]["status"] == "error"
+    assert run["summary"]["error"] == 1
+
+
+def test_schedule_only_watched(client):
+    app = client.app
+    now = datetime.now(timezone.utc)
+    assert app.state.cert_scheduler_due(now) is False  # demo seed má čerstvou plánovanou kontrolu
+    assert app.state.cert_scheduler_due(now + timedelta(hours=2)) is True
+    assert app.state.cert_start("schedule") is None  # bez sledovaných domén nic
+    client.put("/api/settings", json={"cert_check_interval_h": 0}, auth=AUTH)
+    assert app.state.cert_scheduler_due(now + timedelta(days=9)) is False
+
+
+# --------------------------------------------------------------------------- spec 51: chat
+
+
+def wait_chat(client, msg_id):
+    for _ in range(100):
+        body = client.get(f"/api/chat/{msg_id}", auth=AUTH).json()
+        if body["status"] != "running":
+            return body
+        time.sleep(0.05)
+    raise AssertionError("chat neskončil")
+
+
+@pytest.mark.parametrize("question,topic,root_cause", [
+    ("Proč checkout nedává metriky?", "metrics", "network_policy_drop"),
+    ("Proč payments nedává metriky?", "metrics", "kyverno_policy"),
+    ("Proč pay.gphoenix.eu hází SSL chybu?", "certificates", "san_mismatch"),
+    ("Za jak dlouho vyprší status.gphoenix.eu?", "certificates", "cert_expiring"),
+    ("Proč logs.gphoenix.eu hlásí chybu certifikátu?", "certificates", "served_cert_mismatch"),
+    ("Co znamená ResolvedRefs=False u listeneru?", "general", None),
+])
+def test_chat_demo_answers(client, question, topic, root_cause):
+    r = client.post("/api/chat", json={"page": "agent", "message": question}, auth=AUTH)
+    assert r.status_code == 202
+    msg = wait_chat(client, r.json()["id"])
+    assert msg["status"] == "done" and msg["thread_id"] == r.json()["thread_id"]
+    assert msg["diagnosis"]["topic"] == topic and msg["diagnosis"]["root_cause"] == root_cause
+    assert msg["steps"] and msg["agent"] == "radar" and msg["page"] == "agent"
+    if root_cause == "cert_expiring":
+        assert "10 dní" in msg["answer"]
+
+
+def test_chat_thread_and_context(client):
+    ctx = {"selected": {"host": "pay.gphoenix.eu", "status": "fail"}}
+    first = client.post("/api/chat", json={"page": "certifikaty", "context": ctx, "message": "Proč to nefunguje?"},
+                        auth=AUTH).json()
+    # během běhu nejde poslat další dotaz do stejného vlákna
+    busy = client.post("/api/chat", json={"message": "a dál?", "thread_id": first["thread_id"]}, auth=AUTH)
+    assert busy.status_code in (202, 409)
+    msg = wait_chat(client, first["id"])
+    assert msg["diagnosis"]["root_cause"] == "san_mismatch"  # z kontextu stránky
+    assert msg["context"] == ctx
+    if busy.status_code == 202:
+        wait_chat(client, busy.json()["id"])
+    second = client.post("/api/chat", json={"page": "certifikaty", "message": "A co status.gphoenix.eu?",
+                                            "thread_id": first["thread_id"]}, auth=AUTH).json()
+    assert second["thread_id"] == first["thread_id"]
+    wait_chat(client, second["id"])
+    thread = client.get(f"/api/chat?thread_id={first['thread_id']}", auth=AUTH).json()
+    assert thread[0]["question"] == "Proč to nefunguje?" and thread[-1]["question"] == "A co status.gphoenix.eu?"
+    threads = client.get("/api/chat", auth=AUTH).json()
+    assert threads[0]["thread_id"] == first["thread_id"] and threads[0]["messages"] == len(thread)
+    # chat je i v historii vyšetřování
+    assert any(i["thread_id"] == first["thread_id"] for i in client.get("/api/investigations", auth=AUTH).json())
+    assert client.post("/api/chat", json={"message": "x?", "thread_id": "neni"}, auth=AUTH).status_code == 404
+    assert client.post("/api/chat", json={"message": "ahoj", "page": "jinde"}, auth=AUTH).status_code == 422
+    assert client.get("/api/chat/neni", auth=AUTH).status_code == 404
+
+
+def test_old_investigation_is_thread(client):
+    inv_id = client.post("/api/investigations", json={"question": "Ze služby checkout v namespace checkout nechodí metriky."},
+                         auth=AUTH).json()["id"]
+    inv = wait_done(client, f"/api/investigations/{inv_id}")
+    assert inv["diagnosis"]["root_cause"] == "network_policy_drop"
+    view = client.get(f"/api/chat/{inv_id}", auth=AUTH).json()
+    assert view["thread_id"] == inv_id and view["agent"] == "scrape-investigator"
+    follow = client.post("/api/chat", json={"message": "A payments?", "thread_id": inv_id}, auth=AUTH).json()
+    wait_chat(client, follow["id"])
+    thread = client.get(f"/api/chat?thread_id={inv_id}", auth=AUTH).json()
+    assert [m["id"] for m in thread] == [inv_id, follow["id"]]
+    assert thread[1]["agent"] == "scrape-investigator"
+
+
+def test_chat_real_mode_a2a(tmp_path, monkeypatch):
+    """Mimo demo: zpráva s [kontext]/[dotaz] na agenta radar, navazující dotaz se stejným contextId."""
+    from radar_web import clients
+    sent = []
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    def fake_post(url, json, timeout):
+        sent.append((url, json))
+        text = 'Odpověď.\n```json\n{"topic": "general", "root_cause": null, "confidence": "high", "steps": []}\n```'
+        return Resp({"result": {"contextId": "ctx-1", "status": {"state": "completed"},
+                                "artifacts": [{"parts": [{"kind": "text", "text": text}]}]}})
+
+    monkeypatch.setattr(clients.httpx, "post", fake_post)
+    settings = replace(Settings.from_env(), db_path=tmp_path / "r.db", static_dir=tmp_path, username=AUTH[0],
+                       password=AUTH[1], demo=False, radar_a2a_url="http://kagent/api/a2a/kagent/radar")
+    monkeypatch.setattr(clients, "detect_model", lambda s: None)
+    with TestClient(create_app(settings)) as c:
+        first = c.post("/api/chat", json={"page": "certifikaty", "context": {"host": "pay.gphoenix.eu"},
+                                          "message": "Proč SSL chyba?"}, auth=AUTH).json()
+        assert wait_chat(c, first["id"])["status"] == "done"
+        second = c.post("/api/chat", json={"page": "certifikaty", "message": "Díky, a co dál?",
+                                           "thread_id": first["thread_id"]}, auth=AUTH).json()
+        wait_chat(c, second["id"])
+    url, payload = sent[0]
+    assert url == "http://kagent/api/a2a/kagent/radar/"
+    text = payload["params"]["message"]["parts"][0]["text"]
+    assert text.startswith("[kontext]\nstránka: certifikaty\ndata: {\"host\":\"pay.gphoenix.eu\"}\n[dotaz]\nProč SSL chyba?")
+    assert "contextId" not in payload["params"]["message"]
+    assert sent[1][1]["params"]["message"]["contextId"] == "ctx-1"
+
+
+def test_migration_adds_columns(tmp_path):
+    import sqlite3
+    from radar_web.db import Database
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE investigations (id TEXT PRIMARY KEY, question TEXT NOT NULL, status TEXT NOT NULL, "
+                "created_at TEXT NOT NULL, finished_at TEXT, model TEXT, answer TEXT, diagnosis TEXT, "
+                "tool_calls INTEGER, duration_s REAL, error TEXT)")
+    con.execute("INSERT INTO investigations (id, question, status, created_at) VALUES ('a', 'q', 'done', '2026-11-01T00:00:00Z')")
+    con.commit()
+    con.close()
+    db = Database(path)
+    assert db.thread_messages("a")[0]["question"] == "q"
+    assert db.list_threads()[0]["agent"] == "scrape-investigator"

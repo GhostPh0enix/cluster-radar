@@ -1,8 +1,8 @@
 """Kontrola sběru metrik pro seznam služeb (proposal cíl 2, spec 30 + 50).
 
 Vstup je seznam služeb (text nebo CSV). Pro každou službu web zavolá scrape-check `POST /api/v1/check`
-a výsledky uloží jako jeden běh modulu `scrape-check`. V demo režimu vrací výsledky podle tabulky
-„první fail“ ze spec 30 (scénáře S00–S10).
+a výsledky uloží jako jeden běh modulu `scrape-check`. V demo režimu vrací výsledky pro demo
+prostředí (spec 32) a měřicí sadu („první fail“ ze spec 30, scénáře S00–S10).
 """
 
 from __future__ import annotations
@@ -103,9 +103,30 @@ DEMO_FIRST_FAIL = {
 }
 
 
+# Demo prostředí (spec 32, e-shop Pražírna): stejné poruchy v realistických službách. None = bez problému.
+DEMO_SERVICES_FIRST_FAIL: dict[str, tuple[str, str] | None] = {
+    "shop/storefront": None,
+    "shop/catalog": ("scrape_config_present", "Žádný ServiceMonitor ani PodMonitor nevybírá Service catalog."),
+    "shop/reviews": ("scrape_config_present", "Monitor reviews existuje, ale jeho selector app: review neodpovídá labelům Service."),
+    "shop/cart": ("scrape_port_match", "Monitor scrapuje port metrics, Service cart má jen port http."),
+    "notifications/mailer": ("selected_by_prometheus", "Monitor mailer nemá label release: kps, Prometheus ho nevybere."),
+    "search/search-api": ("target_healthy", "Target je down: server returned HTTP status 404 Not Found."),
+    "search/indexer": ("target_healthy", "Target je down: dial tcp :9797: connection refused."),
+    "checkout/checkout": ("target_healthy", "Target je down: context deadline exceeded."),
+    "payments/payments": ("target_healthy", "Target je down: context deadline exceeded."),
+    "shop/recommendations": ("target_healthy", "Target je down: context deadline exceeded."),
+    "shop/inventory": ("endpoints_ready", "Service nemá žádnou ready adresu (selector app: inventory-v2, pody mají app: inventory)."),
+}
+
+
 def demo_check(namespace: str, service: str) -> dict[str, Any]:
-    known = service == "podinfo" and (namespace in DEMO_FIRST_FAIL or namespace in ("scn-00", "scn-cert"))
-    first = DEMO_FIRST_FAIL.get(namespace) if known else ("service_exists", f"Service {namespace}/{service} neexistuje.")
+    key = f"{namespace}/{service}"
+    if key in DEMO_SERVICES_FIRST_FAIL:
+        first = DEMO_SERVICES_FIRST_FAIL[key]
+    elif service == "podinfo" and (namespace in DEMO_FIRST_FAIL or namespace in ("scn-00", "scn-cert")):
+        first = DEMO_FIRST_FAIL.get(namespace)
+    else:
+        first = ("service_exists", f"Service {namespace}/{service} neexistuje.")
     findings, failed = [], False
     for check, _ in CHECKS:
         if failed:

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import chaos, clients, demo, measurement, scrape
+from . import certs, chaos, chat, clients, demo, measurement, scrape
 from .config import Settings
 from .db import Database
 
@@ -69,15 +69,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ úlohy na pozadí
 
-    def job_cert_check(run_id: str) -> None:
-        try:
-            result = demo.cert_check_run() if settings.demo else clients.run_cert_check(settings)
-            db.finish_run(run_id, result)
-        except clients.ModuleError as exc:
-            db.finish_run(run_id, None, error=str(exc))
-        except Exception as exc:  # noqa: BLE001 - chyba se ukáže v UI, ne pád vlákna
-            db.finish_run(run_id, None, error=f"Neočekávaná chyba: {type(exc).__name__}")
-
     def job_investigation(inv_id: str, question: str) -> None:
         try:
             out = demo.agent_answer(question) if settings.demo else clients.ask_agent(settings, question)
@@ -104,13 +95,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/me", dependencies=auth)
     def me(user: str = Depends(require_auth)) -> dict[str, Any]:
         return {"user": user, "demo": settings.demo}
-
-    @app.post("/api/runs/cert-check", dependencies=auth, status_code=202)
-    def start_cert_check() -> dict[str, str]:
-        run_id = str(uuid.uuid4())
-        db.create_run(run_id, "cert-check")
-        pool.submit(job_cert_check, run_id)
-        return {"run_id": run_id, "status": "running"}
 
     @app.get("/api/runs", dependencies=auth)
     def list_runs(module: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
@@ -141,6 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "Vyšetřování neexistuje.")
         return inv
 
+    certs.register(app, db, settings, pool, auth, current_settings)
+    chat.register(app, db, settings, pool, auth, agent_model)
     measurement.register(app, db, settings, pool, auth, lambda: current_settings()["agent_model"])
     scrape.register(app, db, settings, pool, auth)
     chaos.register(app, db, settings, pool, auth)
@@ -168,6 +154,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {
                 "kind": "investigation",
                 "id": i["id"],
+                "thread_id": i.get("thread_id") or i["id"],
+                "page": i.get("page"),
                 "at": i["created_at"],
                 "status": i["status"],
                 "title": i["question"],
@@ -200,11 +188,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/status", dependencies=auth)
     def system_status() -> dict[str, Any]:
         if settings.demo:
-            return {"cert_check": True, "agent": True, "scrape_check": True, "chaos_check": True, "demo": True}
+            return {"cert_check": True, "agent": True, "radar": True, "scrape_check": True, "chaos_check": True,
+                    "demo": True}
         agent_card = settings.a2a_url.rstrip("/") + "/.well-known/agent.json"
         return {
             "cert_check": clients.probe(settings.cert_check_url.rstrip("/") + "/healthz"),
             "agent": clients.probe(agent_card),
+            "radar": clients.probe(settings.radar_a2a_url.rstrip("/") + "/.well-known/agent.json"),
             "scrape_check": clients.probe(settings.scrape_check_url.rstrip("/") + "/healthz"),
             "chaos_check": clients.probe(settings.chaos_check_url.rstrip("/") + "/healthz"),
             "demo": False,
@@ -215,7 +205,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "values": current_settings(),
             "models": [{"id": k, "name": v} for k, v in MODELS.items()],
-            "connections": {"cert_check_url": settings.cert_check_url, "a2a_url": settings.a2a_url},
+            "connections": {
+                "cert_check_url": settings.cert_check_url,
+                "a2a_url": settings.a2a_url,
+                "radar_a2a_url": settings.radar_a2a_url,
+            },
         }
 
     @app.put("/api/settings", dependencies=auth)
