@@ -10,6 +10,9 @@ Zdroj názvů: `tools/list` z image `ghcr.io/kagent-dev/kagent/tools:0.2.1` (ver
 | `scrape-check` | `scrape_check` |
 | `hubble-mcp` | `hubble_flows`, `hubble_drops` |
 
+Agent `radar` (`radar.yaml`, spec 42) má stejný whitelist a navíc `cert-check`: `cert_list_targets`, `cert_check_host`,
+`cert_check_cluster` (spec 21, jen veřejná data certifikátu). Názvy podle spec 21, ověřit `tools/list` po nasazení.
+
 Kyverno: přes `k8s_get_resources` (`clusterpolicies`, `policies`, `policyreports`). Povoleno v ClusterRole `kagent-tools-ro`.
 
 Cilium (volitelné) NENÍ zapnuto. `cilium_*` nástroje spouštějí `kubectl exec ... cilium-dbg` (potřebují `pods/exec`), což je zápisové oprávnění. Zapnutí = rozhodnutí uživatele.

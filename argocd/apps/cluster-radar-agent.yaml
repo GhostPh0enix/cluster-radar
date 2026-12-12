@@ -1,5 +1,5 @@
-# Agent (spec 40): Kagent ModelConfig, RemoteMCPServer, Agent a kagent-tools-ro z agent/ do namespace kagent.
-# Wave 2: až po aplikacích, na které RemoteMCPServer míří (hubble-mcp, scrape-check).
+# Agenti (spec 40 scrape-investigator, spec 42 radar): Kagent ModelConfig, RemoteMCPServer, Agent a kagent-tools-ro z agent/ do namespace kagent.
+# Wave 2: až po aplikacích, na které RemoteMCPServer míří (hubble-mcp, scrape-check, cert-check).
 # Předpoklad z infra repa: Kagent v0.10.x (CRD kagent.dev/v1alpha2 + controller) a Secret kagent/kagent-anthropic (ručně, není v Gitu).
 apiVersion: argoproj.io/v1alpha1
 kind: Application

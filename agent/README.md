@@ -1,6 +1,42 @@
-# agent/ – Kagent agent scrape-investigator
+# agent/ – Kagent agenti scrape-investigator a radar
 
-Spec: `docs/specs/40-agent.md`. Agent jen čte, v clusteru nic nemění.
+Spec: `docs/specs/40-agent.md` (scrape-investigator), `docs/specs/42-agent-radar.md` (radar). Oba agenti jen čtou, v clusteru nic nemění.
+
+## Agent radar (spec 42)
+
+Obecný asistent pro chat na webu (spec 51): metriky, certifikáty, řízená porucha i obecné dotazy („co znamená
+ResolvedRefs=False“). Soubor `radar.yaml`. `scrape-investigator` (`agent.yaml`) zůstává beze změny, na něm běží
+měření (spec 31) a tlačítko „Proč?“.
+
+- A2A: `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/radar` (web: `KAGENT_RADAR_A2A_URL`).
+- Model: `haiku` (ladění), pro demo `sonnet` (patch jako níže, jen s `agent radar`).
+- Nástroje (jen čtení):
+
+| Server (RemoteMCPServer) | Nástroje |
+|---|---|
+| `kagent-tools-ro` | `k8s_get_resources`, `k8s_describe_resource`, `k8s_get_resource_yaml`, `k8s_get_pod_logs`, `k8s_get_events`, `prometheus_query_tool` |
+| `scrape-check` | `scrape_check` |
+| `hubble-mcp` | `hubble_flows`, `hubble_drops` |
+| `cert-check` (spec 21) | `cert_list_targets`, `cert_check_host`, `cert_check_cluster` |
+
+- Vstup: jedna zpráva A2A s blokem `[kontext]` (stránka, volitelně `data` max 4 KB) a `[dotaz]`. Navazující dotaz
+  jde se stejným `contextId`.
+- Výstup: 2–6 vět česky + poslední blok ```json s `topic`, `subject`, `root_cause` (podle tématu, u `general` `null`),
+  `confidence`, `summary`, `steps`, `evidence`, `recommendation`.
+- Kvůli certifikátům má `kagent-tools-ro` navíc čtení Ingress, Gateway API (`gateways`, `httproutes`,
+  `referencegrants`) a cert-manager (`certificates`, `certificaterequests`, `issuers`, `clusterissuers`, `orders`,
+  `challenges`). Secrety dál ne.
+- **Pozor:** nedostupný MCP server shodí celý běh agenta („failed to init MCP session“). `cert-check` s endpointem
+  `/mcp` (spec 21) musí být nasazený dřív než `radar`. Do té doby `radar` neodpoví, `scrape-investigator` funguje dál
+  (cert-check nepoužívá).
+- Nasazení: ArgoCD aplikace `cluster-radar-agent` bere všechny `agent/*.yaml`, `radar.yaml` se nasadí sám.
+- Akceptační dotazy: `scenarios/radar-questions.yaml`, výsledky `docs/results/radar-agent.md`.
+
+Ruční dotaz bez port-forwardu (jako u scrape-investigator, viz `docs/handoff.md`):
+
+```
+kubectl create --raw /api/v1/namespaces/kagent/services/kagent-controller:8083/proxy/api/a2a/kagent/radar/ -f q.json
+```
 
 ## Stav ověření
 
@@ -21,6 +57,7 @@ kubectl apply -f agent/modelconfig.yaml
 kubectl apply -f agent/kagent-tools-ro.yaml
 kubectl apply -f agent/mcp-servers.yaml
 kubectl apply -f agent/agent.yaml
+kubectl apply -f agent/radar.yaml   # až běží cert-check s /mcp
 kubectl -n kagent get agent,remotemcpserver,modelconfig
 ```
 

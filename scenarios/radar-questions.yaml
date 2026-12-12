@@ -1,0 +1,59 @@
+# Akceptační dotazy agenta radar (spec 42, "Hotovo, když") na demo prostředí (spec 32).
+# Nejsou to manifesty: scenarios/kustomization.yaml je nezahrnuje, measure.py je nečte (bere jen S*/expected.yaml).
+# message = přesně to, co pošle web (spec 51): blok [kontext] + [dotaz]. Výsledky do docs/results/radar-agent.md.
+# expected_* agentovi nedáváme. Agenta podle těchto názvů neladíme (prompt nesmí obsahovat názvy z demo prostředí).
+questions:
+  - id: R1
+    page: metriky
+    context: null              # bez dat: agent musí Service najít sám (namespace není v dotazu)
+    question: "Proč checkout nedává metriky?"
+    expected_topic: metrics
+    expected_root_cause: network_policy_drop
+    expected_subject: {namespace: checkout, name: checkout}
+    must_mention: ["NetworkPolicy allow-from-shop", "Hubble DROPPED"]
+    pattern: S07
+  - id: R2
+    page: metriky
+    context: {"namespace": "payments", "service": "payments", "up": null, "status": "no_data"}
+    question: "Proč payments nedává metriky?"
+    expected_topic: metrics
+    expected_root_cause: kyverno_policy
+    expected_subject: {namespace: payments, name: payments}
+    must_mention: ["GeneratingPolicy pci-default-deny", "labely generate.kyverno.io/*", "Hubble DROPPED"]
+    pattern: S08
+  - id: R3
+    page: certifikaty
+    context: {"host": "pay.gphoenix.eu", "status": "fail"}
+    question: "Proč pay.gphoenix.eu hází SSL chybu?"
+    expected_topic: certificates
+    expected_root_cause: san_mismatch
+    expected_subject: {host: pay.gphoenix.eu}
+    must_mention: ["certifikát vystavený pro payments.gphoenix.eu", "host není v SAN"]
+    pattern: C03
+  - id: R4
+    page: certifikaty
+    context: null
+    question: "Za jak dlouho vyprší status.gphoenix.eu?"
+    expected_topic: certificates
+    expected_root_cause: cert_expiring
+    expected_subject: {host: status.gphoenix.eu}
+    must_mention: ["počet dní (cca 10, relativně k poslednímu syncu generátoru)", "datum not_after"]
+    pattern: C01
+  - id: R5
+    page: agent
+    context: null
+    question: "Proč logs.gphoenix.eu hlásí chybu certifikátu?"
+    expected_topic: certificates
+    expected_root_cause: served_cert_mismatch
+    expected_subject: {host: logs.gphoenix.eu}
+    must_mention: ["Ingress loki-ingest", "Gateway vrací jiný certifikát (otisky nesedí)"]
+    pattern: C04
+  - id: R6
+    page: agent
+    context: null
+    question: "Co znamená ResolvedRefs=False u listeneru?"
+    expected_topic: general
+    expected_root_cause: null
+    expected_subject: {}
+    must_mention: ["listener Gateway nemůže vyřešit odkazy (certificateRefs Secret, ReferenceGrant, druhy rout)", "příklad: neexistující nebo vypršený certifikát"]
+    pattern: null
