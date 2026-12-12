@@ -32,3 +32,18 @@ chybějící alert vyhodnotil jako slepé místo a oba objekty zůstaly viset na
 
 Pro prezentaci: i tohle je výsledek. Nástroj pro chaos engineering nemusí v daném clusteru umět všechno a runner
 musí rozlišit „alert nepřišel“ od „porucha se vůbec nestala“.
+
+## Demo prostředí a výpadek nodu (spec 61, 12. 12. 2026)
+
+Testy D1–D3 na e-shopu Pražírna (namespace `shop`, `orders`), alert `PrazirnaServiceDown` s filtrem na službu.
+Spuštěno přes chaos-check API v clusteru, jeden běh po druhém.
+
+| Test | Porucha | Čekaný alert | Alert | Obnova | Výsledek | Odpovídá očekávání |
+|---|---|---|---|---|---|---|
+| D1 Výpadek storefront | PodChaos pod-failure `shop/storefront`, 2 min | `PrazirnaServiceDown` (shop, storefront) | **za 40 s** | ihned po konci, alert zmizel za 40 s | alerting funguje | ano |
+| D2 Výpadek workeru se službami orders | NodeFailure `auto` → `kube-worker-1` (cordon + pod-failure všech podů povolených namespace na nodu), 3 min | `PrazirnaServiceDown` (orders) | **za 50 s** | node uncordon +192 s, služby ihned, alert zmizel za 50 s | alerting funguje | ano |
+| D3 Přetížené CPU orders-api | StressChaos CPU 100 %, 3 min | `PrazirnaCpuSaturated` (pravidlo neexistuje) | **nepřišel** do 180 s | služba v pořádku | **slepé místo** | ano |
+
+D2: obě služby mají 2 repliky (po jedné na `kube-worker-1` a `kube-worker-5`), `auto` vybral `kube-worker-1`. Alert přišel
+přes `up == 0` po podu, i když druhá replika běžela. Po všech třech bězích jsou všechny workery schedulable a žádný nemá
+anotaci `cluster-radar/cordoned-by`.
