@@ -125,7 +125,7 @@ Images si můžete sestavit sami: `docker build -t <registry>/cert-check:<tag> a
 Chart se instaluje dvakrát: jádro a web (objekty nemají prefix release, každá komponenta smí být zapnutá jen v jednom).
 
 ```bash
-git clone https://gitlab.com/Gh0stPh0enix/cluster-radar.git && cd cluster-radar
+git clone https://github.com/GhostPh0enix/cluster-radar.git && cd cluster-radar
 
 helm install cluster-radar deploy/chart -n cluster-radar -f moje-values.yaml
 

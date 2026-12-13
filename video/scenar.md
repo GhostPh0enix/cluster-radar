@@ -1,4 +1,4 @@
-# Scénář videa (asi 2:30)
+# Scénář videa (asi 2:30, s předmluvou)
 
 Dvě mluvčí, každá replika má číslo:
 - **J = JANA** (uživatelka, správkyně e-shopu Pražírna). Přirozeně, ve stresu, pak překvapená a s úlevou.
@@ -10,6 +10,17 @@ Texty k vložení do ElevenLabs: `elevenlabs-jana.txt`, `elevenlabs-anna.txt`. H
 Stavba: nejdřív nejzáludnější chyba (wow během prvních 40 s), pak titulní karta, certifikát, řízená porucha
 s výsledkem, krátký stav projektu a závěr. Mezi scénami prolínačky, v poruše střih „o pár minut později“.
 Klipy: `out/platby.webm`, `out/certifikat.webm`, `out/porucha.webm` (web na čistých datech).
+
+## 0. Předmluva (asi 0:00–0:15, chibi obrázky Jany a Anny)
+
+Anna představí Janu a její situaci. Text k nahrání zvlášť: `elevenlabs-anna-predmluva.txt` → `Hlas/Anna-predmluva.mp3`.
+Pod každou replikou jiný obrázek (chibi Jana a Anna podle chvíle).
+
+| # | Obraz | Text |
+|---|---|---|
+| B01 | chibi Jana u notebooku, logo Pražírny / kávy | „Tohle je Jana. Stará se o Kubernetes e-shopu Pražírna, který prodává kávu po celém Česku.“ |
+| B02 | chibi Jana obklopená ikonami (služby, zámek certifikátu, graf, zvonek alertu) | „Desítky služeb, certifikáty, metriky a alerty. A jen jedna Jana.“ |
+| B03 | chibi Jana ve stresu, červené varování | „A zrovna dnes ráno se jí zase něco rozbilo.“ |
 
 ## 1. Úvod naostro: platby (klip `platby`, asi 0:00–0:40)
 
