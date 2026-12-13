@@ -1,0 +1,9 @@
+{
+  "name": "cluster-radar-demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Nahrávání demo videa Cluster Radaru (Playwright, kurzor, klip na scénu).",
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}

@@ -1,0 +1,5 @@
+# Přístupové údaje a výstupy nahrávání nepatří do Gitu.
+.env
+out/
+node_modules/
+package-lock.json

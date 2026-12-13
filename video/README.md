@@ -1,0 +1,43 @@
+# Demo video (Playwright)
+
+Nahraje tři klipy ve Full HD s viditelným kurzorem a psaním do polí:
+
+| Klip | Soubor | Co ukazuje |
+|---|---|---|
+| metriky | `out/metriky.webm` | Grafana „Pražírna – služby“, služba `shop/reviews` bez dat, pak dotaz agentovi na stránce Agent |
+| certifikat | `out/certifikat.webm` | Chyba certifikátu na `https://pay.gphoenix.eu`, pak Certifikáty a dotaz agentovi |
+| porucha | `out/porucha.webm` | Porucha → Nový test, agent navrhne test výpadku dvou služeb najednou (nic nespouští) |
+
+Texty pro hlasy a střih: [`scenar.md`](scenar.md).
+
+## Příprava
+
+1. Nasazená verze s krátkými odpověďmi agenta a dashboardem s „No data“ (commity `2baf768` a `59145fa`, push a ArgoCD).
+2. Soubor `video/.env` (je v `.gitignore`, do Gitu ani do chatu nepatří):
+
+   ```
+   RADAR_USER=...
+   RADAR_PASS=...
+   GRAFANA_USER=...
+   GRAFANA_PASS=...
+   ```
+
+   Volitelně jiné dotazy: `Q_METRICS`, `Q_CERT`, `Q_CHAOS`.
+
+## Spuštění
+
+Ve složce `video` (PowerShell):
+
+```
+docker run --rm --ipc=host --env-file .env -v "${PWD}:/work" -w /work mcr.microsoft.com/playwright:v1.49.1-noble sh -c "npm install --no-audit --no-fund --silent && node record.mjs all"
+```
+
+Místo `all` jde jeden klip: `metriky`, `certifikat` nebo `porucha`.
+`node selftest.mjs` ověří Docker, Playwright a kurzor bez přístupu k síti.
+
+## Pozor na síť MUNI
+
+Ochrana sítě e-INFRA zablokuje IP po opakovaných nebo neúspěšných spojeních (viz `CLAUDE.md`). Skript nic
+neopakuje. Ostré nahrávání pouštěj jen párkrát a s pauzou, ne v cyklu.
+
+Čekání na odpověď agenta (15 až 60 s) je ve videu celé. Při střihu ho zrychli nebo vystřihni.
