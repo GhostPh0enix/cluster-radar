@@ -82,6 +82,10 @@ class KubeCluster:
         try:
             cm = self.core.read_namespaced_config_map(name, namespace)
         except self._api_exc as exc:
+            if exc.status == 404:
+                # Čistý cluster bez K-chaos: žádné vestavěné scénáře, testy jdou dál z labelovaných ConfigMap a od agenta.
+                log.info("ConfigMap se scénáři %s/%s neexistuje, vestavěné scénáře nejsou", namespace, name)
+                return []
             raise ClientError(f"ConfigMap se scénáři {namespace}/{name} nejde načíst (HTTP {exc.status}).") from None
         try:
             return _parse_scenarios((cm.data or {}).get("scenarios.yaml") or "")

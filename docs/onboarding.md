@@ -201,8 +201,8 @@ Výchozí model je Haiku. Pro lepší výsledky změňte `declarative.modelConfi
 ```bash
 kubectl label ns moje-aplikace cluster-radar/chaos=allowed
 kubectl annotate ns moje-aplikace chaos-mesh.org/inject=enabled   # jen pro Chaos Mesh poruchy
-# chaos-check chce ConfigMap chaos-scenarios v CHAOS_NAMESPACE, jinak seznam testů skončí chybou.
-# Nejjednodušší: testovací služba podinfo + K1, K2, K4 (namespace scn-chaos, potřebuje label release: kps)
+# Volitelně vestavěné testy K1, K2, K4 s testovací službou podinfo (namespace scn-chaos, potřebuje label release: kps).
+# Bez nich je seznam testů prázdný a testy navrhne agent nebo je přidáte ConfigMapou (níže).
 kubectl apply -k scenarios/K-chaos
 ```
 
