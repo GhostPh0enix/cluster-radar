@@ -1,31 +1,24 @@
 # Nahrávka hlasů pro ElevenLabs (klon hlasu)
 
-Každá čte svůj text, 30 až 40 s. Text obsahuje slova, která pak ve videu zazní (Cluster Radar, Kubernetes,
-certifikát, Secret, metriky, alert), a různou intonaci (otázka, zvolání, klidné vysvětlení), aby klon zněl přirozeně.
-Role podle `scenar.md`: uživatel (Petr, s ženským hlasem klidně Petra) a průvodce.
+Obě kolegyně čtou stejný obecný text (asi 40 s). Není tematický, je sestavený tak, aby model dostal co nejvíc dat:
+všechny české hlásky (ř, ě, ů, ú, ď, ť, ň, ch, dž, ou, au, eu), shluky souhlásek, čísla, cizí slova, a různou
+intonaci: oznámení, otázku, zvolání, váhání, kritiku, nadšení a klidné vysvětlení.
 
-## Hlas 1: uživatelka (správkyně, je ve stresu, pak se jí uleví)
+## Text
 
-> Dobrý den, starám se o servery našeho e-shopu. Ráno otevřu Grafanu a co nevidím? Služba reviews: žádná data!
-> Jak to, že mi nechodí metriky? Kdo tu službu vůbec nastavoval? A do toho volá kolega, že nefungují platby.
-> Certifikát je špatně a prohlížeč hlásí chybu. Ajajaj, výpadek! Minulý týden si toho nikdo nevšiml a volali nám
-> až zákazníci. Tentokrát to chci vědět dřív. Aha… takže stačí opravit tenhle jeden řádek? To je úleva.
-> Díky, to šlo opravdu rychle.
-
-## Hlas 2: průvodkyně (klidně, sebejistě, vysvětluje)
-
-> Představujeme Cluster Radar, asistenta pro správce Kubernetes. Když ze služby přestanou chodit metriky, nebo
-> začne padat HTTPS, najde příčinu i s důkazem. Agent sám projde stejné kroky jako zkušený administrátor:
-> ServiceMonitor, Prometheus, síťové toky i certifikáty. V clusteru nic nemění, jen čte. Žádný strach, zeptáme se
-> tady. Certifikát je vystavený na jiné jméno a víme, který Secret opravit. Výpadek si navíc vyzkoušíte dřív, než
-> přijde doopravdy. Stačí jedno kliknutí. Cluster Radar. Příčinu najde za vás.
+> Ahoj, dneska je čtvrtek a venku pořád prší. Řekni mi upřímně: opravdu sis myslel, že to stihneme do pátku?
+> Já tedy ne! Na druhou stranu, ten nápad s novou aplikací je chytrý a ušetří nám spoustu času. Jenže kritika
+> od zákazníků byla tvrdá a, přiznejme si, zasloužená. Žluťoučký kůň úpěl ďábelské ódy, říkával dědeček.
+> Třicet tři stříbrných stříkaček stříkalo přes třicet tři stříbrných střech. Počkej… kolik nás to vlastně stálo?
+> Sto dvacet pět tisíc korun? To snad není možné! Pošli mi tu fakturu e-mailem, nebo ji nahraj do cloudu.
+> Dobře, uklidníme se, dáme si kávu nebo džus a v klidu to probereme. Neutrálně, věcně a bez emocí.
 
 ## Jak nahrávat
 
-- Tichá místnost bez ozvěny (ideálně s nábytkem a závěsy), telefon nebo mikrofon asi 20 cm od úst.
-- Jedno souvislé čtení vlastním tempem, jako by šlo o video. Nespěchat, mezi větami krátká pauza.
-- Bez hudby a hluku v pozadí, bez úprav a filtrů. Formát WAV nebo MP3 (44,1 kHz).
-- Přeřeknutí nevadí, větu stačí zopakovat a chybu pak vystřihnout.
-- ElevenLabs (Instant Voice Cloning) zvládne i 30 s, ale s minutou zní klon věrněji. Když bude chvilka, ať každá
-  přečte oba texty (asi 70 s). Čeština funguje s modelem Multilingual v2.
+- Číst přirozeně a s výrazem podle smyslu věty: otázky jako otázky, zvolání s důrazem, váhání („Počkej…“)
+  s pauzou, poslední věty klidně. Jazykolamy pomalu a zřetelně.
+- Tichá místnost bez ozvěny, telefon nebo mikrofon asi 20 cm od úst, bez hudby a hluku v pozadí, bez filtrů.
+- Jedno souvislé čtení, přeřeknutou větu stačí zopakovat a chybu pak vystřihnout. Formát WAV nebo MP3 (44,1 kHz).
+- ElevenLabs (Instant Voice Cloning) zvládne i 30 s, s minutou a víc zní klon věrněji. Když bude chvilka, ať text
+  přečtou dvakrát (podruhé jiným tempem nebo náladou). Čeština funguje s modelem Multilingual v2.
 - Hlas lze v ElevenLabs klonovat jen se souhlasem dané osoby. Kolegyně ho dávají tím, že nahrávku pořídí samy.
