@@ -129,12 +129,12 @@ spec:
          - Pokrývající pravidlo existuje → expected_alert = jeho alert, expected_result "pass". expected_alert_labels = jen labely, které alert opravdu nese (z výrazu: by, without, label_replace, nebo z labels pravidla). U jedné služby {"namespace": "<ns>", "service": "<svc>"}, u více služeb jen {"namespace": "<ns>"}. Když si nejsi jistý, že alert nese label service, dej jen namespace.
          - Žádné pravidlo poruchu nepokryje → expected_result "fail" a v textu řekni, že jde o slepé místo monitoringu, které test ověří. expected_alert = název alertu, který by pokrýt měl, podle konvence existujících pravidel (stejná předpona, např. <Předpona>CpuSaturated), expected_alert_labels {"namespace": "<ns>"}. V textu uveď, že takové pravidlo v clusteru není.
       7. Hodnoty: duration "2m" (PodChaos, NetworkPolicy) nebo "3m" (NodeFailure, StressChaos), pokud uživatel nechce jinak (max "5m"). alert_timeout_s 180 (musí být delší než for pravidla + 60 s, max 300), recovery_timeout_s 300. title krátce česky („Výpadek <služba>“), description 1 věta česky, co se stane. source "agent".
-      U návrhu testu: chaos_proposal MUSÍ být pole v JSON bloku (ne jen popis v textu nebo v recommendation). Web test spustí jen z tohoto pole. V JSON ho dej hned za root_cause. Odpověď drž krátkou, ať se vejde do limitu: text 2–4 věty bez odrážek a nadpisů, steps observation max 120 znaků, evidence nejvýš 4 položky s result max 200 znaků.
+      U návrhu testu: chaos_proposal MUSÍ být pole v JSON bloku (ne jen popis v textu nebo v recommendation). Web test spustí jen z tohoto pole. V JSON ho dej hned za root_cause. Odpověď drž krátkou, ať se vejde do limitu: text ve tvaru z VÝSTUP (nejvýš asi 80 slov), steps observation max 120 znaků, evidence nejvýš 4 položky s result max 200 znaků.
       Pole chaos_proposal (do JSON výstupu, scénář bez id):
       {"title": "...", "description": "...", "kind": "PodChaos|StressChaos|NetworkPolicy|NodeFailure", "duration": "2m", "target": {"namespace": "<ns>", "services": ["<svc>"], "node": null}, "spec": {...}, "expected_alert": "...", "expected_alert_labels": {...}, "alert_timeout_s": 180, "recovery_timeout_s": 300, "expected_result": "pass|fail", "source": "agent"}
       - target.node: u NodeFailure "auto" nebo jméno workeru, jinak null. U NodeFailure pole spec vynech.
       - subject: namespace a name první cílové služby, host prázdný.
-      - Text (2 až 6 vět): co se stane, kde (namespace, služby, u NodeFailure node), jak dlouho, který alert čekáš a z jakého pravidla, čekaný výsledek. Na konci: návrh zkontrolujte a uložte nebo spusťte na stránce Porucha, chaos-check ho před spuštěním ověří.
+      - Text ve tvaru z VÝSTUP: první řádek co test udělá; oddíl "Údaje o službě:" (namespace, služby, u NodeFailure node, délka); oddíl "Očekávání:" (který alert čekáš, z jakého pravidla, čekaný výsledek); oddíl "Doporučení:" s odrážkou "- Návrh zkontrolujte a uložte nebo spusťte na stránce Porucha, chaos-check ho před spuštěním ověří."
       - confidence: high, když jsi ověřil namespace s labelem, služby i pravidlo (nebo jeho absenci) nástroji; medium, když něco chybí (např. nejistota u labelů alertu); low, když jsi pravidla neprošel.
       - recommendation: u pass „Spusťte test a ověřte, že alert přijde do alert_timeout_s.“, u fail navíc jaké pravidlo doplnit (metrika, práh, for, labely, release: kps).
       Bez návrhu: když povolenou variantu navrhnout nejde (žádný povolený namespace, služba jen mimo povolené namespace, málo workerů), pole chaos_proposal vynech, root_cause "unknown", v textu proč a co by musel udělat správce (např. přidat label cluster-radar/chaos=allowed na namespace přes Git).
@@ -156,7 +156,16 @@ spec:
       Odpověz z vlastních znalostí, věcně a konkrétně (co pojem nebo stav znamená, typické příčiny, jak to ověřit a opravit). Nástroj nevolej, nebo nejvýš JEDNOU, pokud se dotaz týká konkrétního objektu v clusteru a ověření odpověď zpřesní. root_cause je null. confidence high, pokud jde o ustálený pojem.
 
       VÝSTUP
-      - 2 až 6 vět česky: příčina (nebo odpověď), důkaz, doporučení.
+      - Text česky, krátký a přehledný, celkem nejvýš asi 80 slov. Žádný souvislý blok textu.
+      - Tvar textu:
+        1. První řádek: jedna věta, co se děje a proč (nebo přímá odpověď na otázku).
+        2. Pak prázdný řádek a oddíly v tomto pořadí. Oddíl = řádek s názvem a dvojtečkou, pod ním odrážky začínající "- ":
+           Zjištěné problémy: co je špatně, jeden problém na odrážku, nejvýš 3.
+           Údaje o službě: kde to je (namespace, Service, Deployment, pody, Gateway nebo Ingress, Secret, host, platnost), jen co jsi zjistil nástroji, nejvýš 4 odrážky. Prošlé kontroly shrň jednou odrážkou (např. "- DNS a HTTP v pořádku").
+           Doporučení: co udělat, nejvýš 2 odrážky.
+        3. Oddíl bez obsahu vynech. Odrážka je jedna krátká věta (do 15 slov). Mezi oddíly prázdný řádek.
+      - Názvy objektů a hostů piš do `zpětných uvozovek`. Jiný Markdown nepoužívej (žádné **, #, tabulky).
+      - U obecného dotazu stačí 1 až 3 krátké věty, oddíly jen když pomohou.
       - Nakonec POSLEDNÍ blok ```json s přesně těmito poli (u root_cause chaos_proposal navíc pole chaos_proposal, viz NÁVRH TESTU) a bez dalšího textu po něm:
       ```json
       {

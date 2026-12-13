@@ -9,6 +9,47 @@ import { ProposalCard } from "./proposal.jsx";
 
 const POLL_MS = 1500;
 
+// Inline renders `code` spans of one line of the answer. React escapes the text, so no HTML from the agent runs.
+function Inline({ text }) {
+  return text.split(/(`[^`]+`)/).map((part, i) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <code key={i}>{part.slice(1, -1)}</code> : part
+  );
+}
+
+// AnswerText shows the short structured answer of the agent: the first sentence, section names ending with a colon
+// (for example "Zjištěné problémy:") in bold, lines starting with "- " or "• " as a list, other lines as paragraphs.
+function AnswerText({ text }) {
+  if (!text) return null;
+  const blocks = [];
+  let items = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const bullet = line.match(/^[-•*]\s+(.*)$/);
+    if (bullet) {
+      if (!items) { items = []; blocks.push({ kind: "list", items }); }
+      items.push(bullet[1]);
+      continue;
+    }
+    items = null;
+    if (!line) continue;
+    const heading = line.length <= 40 && line.endsWith(":");
+    blocks.push({ kind: heading ? "heading" : "para", text: heading ? line.slice(0, -1) : line });
+  }
+  return (
+    <div className="msg-text">
+      {blocks.map((b, i) =>
+        b.kind === "list" ? (
+          <ul key={i}>{b.items.map((t, j) => <li key={j}><Inline text={t} /></li>)}</ul>
+        ) : b.kind === "heading" ? (
+          <div key={i} className="msg-h">{b.text}</div>
+        ) : (
+          <p key={i}><Inline text={b.text} /></p>
+        )
+      )}
+    </div>
+  );
+}
+
 // Zprávy vlákna, průběžné obnovování běžících a odeslání dotazu.
 function useThread(threadId, setThreadId, onChange) {
   const [messages, setMessages] = useState([]);
@@ -142,7 +183,7 @@ function AgentMessage({ m, actions }) {
   } else {
     body = (
       <>
-        <div className="msg-text">{answerText(m.answer) || m.diagnosis?.summary}</div>
+        <AnswerText text={answerText(m.answer) || m.diagnosis?.summary} />
         {m.chaos_proposal ? <ProposalCard proposal={m.chaos_proposal} actions={actions} /> : null}
         {m.diagnosis ? <DiagnosisCard m={m} compact={!!m.chaos_proposal} /> : null}
       </>

@@ -462,7 +462,12 @@ h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted)
   background: var(--brand-500); color: #fff; border-radius: 14px 14px 4px 14px;
 }
 .msg-agent { display: flex; gap: 10px; align-items: flex-start; }
-.msg-text { white-space: pre-wrap; color: var(--ink-strong); padding-top: 4px; }
+.msg-text { color: var(--ink-strong); padding-top: 4px; }
+.msg-text p { margin: 0 0 8px; }
+.msg-text .msg-h { font-weight: 600; margin: 10px 0 2px; }
+.msg-text ul { margin: 0 0 4px; padding-left: 18px; }
+.msg-text li { margin: 2px 0; }
+.msg-text code { font-family: var(--mono, ui-monospace, monospace); font-size: .92em; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
 .chat-running { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
 .scan.sm { width: 26px; height: 26px; border-width: 1.5px; }
 .diag {
