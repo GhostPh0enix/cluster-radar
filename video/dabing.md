@@ -14,7 +14,7 @@ Nastavení: model Multilingual v2. PETRA vyšší Style (emoce), PRŮVODKYNĚ vy
 - **P05** Proč pay.gphoenix.eu hází SSL chybu?
 - **P06** To by mě nenapadlo ani za hodinu.
 - **P07** Minulý měsíc nám vypadla služba a nikdo si toho nevšiml. Volali nám až zákazníci.
-- **P08** Otestuj výpadek storefrontu a orders-api najednou. Zjistíme to?
+- **P08** Otestuj výpadek orders-api a order-worker najednou. Zjistíme to?
 - **P09** Konečně to budeme vědět dřív než zákazníci.
 
 ## PRŮVODKYNĚ – 22 replik
@@ -32,7 +32,7 @@ Nastavení: model Multilingual v2. PETRA vyšší Style (emoce), PRŮVODKYNĚ vy
 - **G11** Doména se sama přidala mezi sledované. Až certifikát opravíte, Radar to pozná.
 - **G12** Výpadek si vyzkoušejte dřív, než přijde doopravdy. Test nemusíte psát, stačí ho popsat.
 - **G13** Agent zjistí, kde smí test běžet a které alerty služby hlídají. Pak navrhne test na míru.
-- **G14** Výpadek storefrontu na dvě minuty, čekáme alert PrazirnaServiceDown. Pro orders-api doporučí druhý test zvlášť.
+- **G14** Výpadek obou služeb na dvě minuty. Hlídá je alert PrazirnaServiceDown, takže by měl přijít.
 - **G15** Test se uloží a spustíte ho kdykoli znovu, jedním kliknutím.
 - **G16** Co jsme stihli: tři moduly. Kontrolu certifikátů, kontrolu sběru metrik a řízenou poruchu, která byla v plánu jen jako volitelná. Nad nimi celou agentní nadstavbu.
 - **G17** Kontroly jsou deterministické a rychlé. Agent hledá příčinu: u metrik automaticky, u certifikátů a poruch na vyžádání v chatu. A navrhuje testy poruch.

@@ -20,7 +20,7 @@ const OUT = path.resolve("out");
 const Q_METRICS = process.env.Q_METRICS || "Nefungují mi metriky ze služby reviews v namespace shop. Proč?";
 const Q_CERT = process.env.Q_CERT || "Proč pay.gphoenix.eu hází SSL chybu?";
 const Q_CHAOS = process.env.Q_CHAOS ||
-  "Otestuj náhodný výpadek některých částí služeb storefront a orders-api zároveň. Zjistíme to?";
+  "Otestuj náhodný výpadek služeb orders-api a order-worker zároveň. Zjistíme to?";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
