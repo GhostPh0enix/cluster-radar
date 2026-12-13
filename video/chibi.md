@@ -1,109 +1,76 @@
-# Chibi postavičky: kdy a s jakým výrazem
+# Chibi Anna: 4 obrázky k dialogu
 
-Anna má 18 replik a stačí na ně **9 obrázků**, protože se výrazy opakují. Jana má 8 replik a **6 obrázků**.
-Obrázky ulož do `video/chibi/` jako PNG s průhledným pozadím a pojmenuj je podle sloupce **Soubor**.
+Styl stejný jako Jana (`chibi/IANA/`): anime chibi, výrazné obrysy, polopostava, průhledné pozadí, PNG.
+Anna je průvodkyně: klidná, sebejistá, nikdy ve stresu. Návrh vzhledu: tmavá mikina nebo sako s fialovým akcentem a
+logem Cluster Radar (půlka kormidla, půlka radaru), aby se na první pohled lišila od Jany.
 
-Postavička bude v pravém dolním rohu záběru, přes celou obrazovku jen v předmluvě. Když mluví Jana, je v rohu
-Jana, když Anna, tak Anna.
+Obrázky ulož do `video/chibi/ANNA/` s číslem na konci jako u Jany (`…-1.png` až `…-4.png`).
 
-## Anna (průvodkyně)
-
-Anna je klidná průvodkyně, která ví, jak to funguje. Nikdy není ve stresu. Mění se jen to, jestli představuje,
-vysvětluje, nebo má radost spolu s Janou.
-
-### 1. `anna-predstavuje.png`: vřelý úsměv, otevřená dlaň ukazuje stranou (na Janu)
-
-Představuje Janu divákům, jako by ji uváděla na pódiu.
-
-| # | Co říká | Co je vidět |
+| Č. | Výraz a póza | Kdy ho použije |
 |---|---|---|
-| B01 | „Tohle je Jana. Stará se o Kubernetes e-shopu Pražírna, který prodává kávu po celém Česku.“ | Jana u notebooku |
-| B02 | „Desítky služeb, certifikáty, metriky a alerty. A jen jedna Jana.“ | Jana obklopená ikonami |
+| **1** | **Vřelá průvodkyně:** přátelský úsměv, otevřená dlaň ukazuje stranou (na Janu nebo do obrazovky) | představuje Janu a provádí, co se na obrazovce děje |
+| **2** | **Sebevědomá vysvětlovačka:** jistý pohled, mírný úsměv, zdvižený ukazováček („tady je to“) | vysvětluje, jak agent pracuje a proč se chyba děje |
+| **3** | **Radost spolu s Janou:** široký vřelý úsměv, palec nahoru nebo tleskání | když se problém vyřeší a všechno funguje |
+| **4** | **Hrdá prezentace:** ruka v bok nebo ukazuje na logo či graf, hrdý úsměv | slogan, výsledky projektu, závěr |
 
-### 2. `anna-sibalska.png`: šibalský úsměv, mrknutí, prst u úst nebo pokrčená ramena
+## Celý dialog (Jana jen pro kontext, ta už obrázky má)
 
-Ví, že teď přijde problém, a lehce to napíná.
+Jana: 1 = stres, 2 = přemýšlí a píše dotaz, 3 = vítězná radost, 4 = spokojená.
 
-| # | Co říká | Co je vidět |
-|---|---|---|
-| B03 | „A zrovna dnes ráno se jí zase něco rozbilo.“ | Jana ve stresu, červené varování |
+### Předmluva
 
-### 3. `anna-vazna.png`: soustředěná, vážný výraz, ruce zkřížené nebo ruka na bradě
-
-Uznává, že problém je zákeřný. Nepanikaří, ale bere ho vážně.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A01 | „Konfigurace přitom vypadá v pořádku. Takové chyby se ručně hledají hodiny.“ | Grafana: payments DOWN, prázdné grafy |
-
-### 4. `anna-ukazuje.png`: příjemný úsměv, ukazuje prstem do obrazovky
-
-Klidně provádí, co se na obrazovce děje a co má divák sledovat.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A02 | „Cluster Radar je čerstvě nainstalovaný. Stačí se zeptat.“ | prázdná stránka Metriky, otevírá se chat |
-| A06 | „Radar sám našel všechny domény v clusteru.“ | Certifikáty, seznam nalezených domén |
-| A08 | „Výpadek si vyzkoušejte dřív. Test stačí popsat.“ | klik na Nový test |
-
-### 5. `anna-klidna.png`: klidný, uklidňující úsměv, ruce spojené před sebou
-
-Vysvětluje, jak agent funguje, a uklidňuje, že nic nerozbije.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A03 | „Agent projde konfiguraci, Prometheus i síťové toky. V clusteru nic nemění.“ | agent prověřuje |
-| A09 | „Agent navrhne test na míru a jedním kliknutím ho spustíme.“ | návrh testu, Uložit, Spustit |
-
-### 6. `anna-sebevedoma.png`: sebevědomý výraz, zdvižený ukazováček („tady je to“)
-
-Vysvětluje příčinu. Je to aha moment, takže mluví jistě a s důrazem.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A04 | „Provoz z Promethea zahazuje síťová politika, kterou nikdo ručně nepsal. Vytvořila ji bezpečnostní politika Kyverna pro platební služby.“ | odpověď agenta: Kyverno |
-| A07 | „Certifikát je vystavený jen na payments.gphoenix.eu. A doména se sama přidala mezi sledované.“ | odpověď agenta, doména v tabulce |
-
-### 7. `anna-radost.png`: široký vřelý úsměv, palec nahoru nebo tleskání
-
-Raduje se s Janou, že našla, co hledala, a že všechno funguje.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A10 | „Alert přišel a služby se samy obnovily. Výpadku by si někdo všiml.“ | výsledek testu: Alert přišel za 61 s |
-
-### 8. `anna-hrda.png`: hrdá, sebevědomá, ruka v bok nebo ukazuje na logo
-
-Reprezentuje produkt a tým, slogan a výsledky.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A05 | „Cluster Radar. Slepé místo najde za vás.“ | titulní karta s logem |
-| A11 | „Stihli jsme všechny tři moduly, i volitelnou řízenou poruchu, a nad nimi agenta na každé stránce.“ | Stav projektu: Hotovo |
-| A12 | „Agent našel správnou příčinu ve dvanácti z dvanácti případů. Bez něj ve třech ze čtyř.“ | Stav projektu: graf |
-| A15 | „Cluster Radar. Slepé místo najde za vás.“ | závěrečná karta |
-
-### 9. `anna-premyslive.png`: zamyšlená, pohled vzhůru, ukazuje do dálky
-
-Ohlíží se za tím, co se naučili, a dívá se dopředu.
-
-| # | Co říká | Co je vidět |
-|---|---|---|
-| A13 | „Testování s uživateli rozhraní zjednodušilo: méně textu a tlačítko Zeptat se všude.“ | Stav projektu: Z testování s uživateli |
-| A14 | „Příště: agent, který projde všechny vrstvy a zjistí, proč spolu dvě služby nekomunikují.“ | Stav projektu: Příště |
-
-## Jana (správkyně e-shopu)
-
-Jana prochází cestou od stresu přes překvapení k úlevě.
-
-| Soubor | Výraz a póza | # | Co říká | Co je vidět |
+| # | Kdo | Obrázek | Co říká | Co je vidět |
 |---|---|---|---|---|
-| `jana-notebook.png` | soustředěná u notebooku, hrnek kávy | (předmluva B01–B02) | – | úvod, Anna ji představuje |
-| `jana-stres.png` | vyděšená, ruce ve vlasech, pot na čele | J01 | „Zase! Zákazníci nemůžou zaplatit a z plateb nechodí žádná data.“ | Grafana: payments DOWN |
-| | | J04 | „A teď web plateb hlásí chybu certifikátu!“ | chyba certifikátu v prohlížeči |
-| `jana-pise.png` | odhodlaně píše na klávesnici, zamračená | J02 | „Proč nechodí metriky ze služby payments?“ | píše dotaz |
-| | | J05 | „Proč pay.gphoenix.eu hází SSL chybu?“ | píše dotaz |
-| | | J07 | „Otestuj výpadek orders-api a order-worker najednou. Zjistíme to?“ | píše zadání testu |
-| `jana-zaskocena.png` | velké oči, otevřená pusa, ruka u pusy | J03 | „Cože? Tak to by mě fakt nenapadlo.“ | odpověď s Kyvernem |
-| `jana-smutna.png` | zklamaná, svěšená ramena, telefon v ruce | J06 | „Minulý měsíc spadly objednávky a nikdo si toho nevšiml. Volali až zákazníci.“ | prázdná stránka Porucha |
-| `jana-ulevena.png` | úleva, úsměv, opřená v židli s kávou | J08 | „Konečně to víme dřív než zákazníci.“ | výsledek testu: Alert přišel |
+| B01 | Anna | **1** vřelá | „Tohle je Jana. Stará se o Kubernetes e-shopu Pražírna, který prodává kávu po celém Česku.“ | představení Jany |
+| B02 | Anna | **1** vřelá | „Desítky služeb, certifikáty, metriky a alerty. A jen jedna Jana.“ | Jana a její starosti |
+| B03 | Anna | **1** vřelá (s šibalským podtónem) | „A zrovna dnes ráno se jí zase něco rozbilo.“ | přechod do problému |
+
+### Platby: nejzáludnější chyba
+
+| # | Kdo | Obrázek | Co říká | Co je vidět |
+|---|---|---|---|---|
+| J01 | Jana | 1 stres | „Zase! Zákazníci nemůžou zaplatit a z plateb nechodí žádná data.“ | Grafana: payments DOWN |
+| A01 | Anna | **2** sebevědomá | „Konfigurace přitom vypadá v pořádku. Takové chyby se ručně hledají hodiny.“ | prázdné grafy |
+| A02 | Anna | **1** vřelá | „Cluster Radar je čerstvě nainstalovaný. Stačí se zeptat.“ | prázdný Radar, otevírá se chat |
+| J02 | Jana | 2 píše | „Proč nechodí metriky ze služby payments?“ | píše dotaz |
+| A03 | Anna | **2** sebevědomá | „Agent projde konfiguraci, Prometheus i síťové toky. V clusteru nic nemění.“ | agent prověřuje |
+| A04 | Anna | **2** sebevědomá | „Provoz z Promethea zahazuje síťová politika, kterou nikdo ručně nepsal. Vytvořila ji bezpečnostní politika Kyverna pro platební služby.“ | odpověď agenta: Kyverno |
+| J03 | Jana | 3 vítězná radost | „Cože? Tak to by mě fakt nenapadlo.“ | služba přibyla v tabulce |
+
+### Titulní karta
+
+| # | Kdo | Obrázek | Co říká | Co je vidět |
+|---|---|---|---|---|
+| A05 | Anna | **4** hrdá | „Cluster Radar. Slepé místo najde za vás.“ | logo |
+
+### Certifikát
+
+| # | Kdo | Obrázek | Co říká | Co je vidět |
+|---|---|---|---|---|
+| J04 | Jana | 1 stres | „A teď web plateb hlásí chybu certifikátu!“ | chyba v prohlížeči |
+| A06 | Anna | **1** vřelá | „Radar sám našel všechny domény v clusteru.“ | seznam nalezených domén |
+| J05 | Jana | 2 píše | „Proč pay.gphoenix.eu hází SSL chybu?“ | píše dotaz |
+| A07 | Anna | **2** sebevědomá | „Certifikát je vystavený jen na payments.gphoenix.eu. A doména se sama přidala mezi sledované.“ | odpověď, doména v tabulce |
+
+### Řízená porucha
+
+| # | Kdo | Obrázek | Co říká | Co je vidět |
+|---|---|---|---|---|
+| J06 | Jana | 1 stres | „Minulý měsíc spadly objednávky a nikdo si toho nevšiml. Volali až zákazníci.“ | prázdná stránka Porucha |
+| A08 | Anna | **1** vřelá | „Výpadek si vyzkoušejte dřív. Test stačí popsat.“ | klik na Nový test |
+| J07 | Jana | 2 píše | „Otestuj výpadek orders-api a order-worker najednou. Zjistíme to?“ | píše zadání |
+| A09 | Anna | **2** sebevědomá | „Agent navrhne test na míru a jedním kliknutím ho spustíme.“ | návrh testu, Spustit |
+| A10 | Anna | **3** radost | „Alert přišel a služby se samy obnovily. Výpadku by si někdo všiml.“ | Alert přišel za 61 s |
+| J08 | Jana | 4 spokojená | „Konečně to víme dřív než zákazníci.“ | výsledek |
+
+### Stav projektu a závěr
+
+| # | Kdo | Obrázek | Co říká | Co je vidět |
+|---|---|---|---|---|
+| A11 | Anna | **4** hrdá | „Stihli jsme všechny tři moduly, i volitelnou řízenou poruchu, a nad nimi agenta na každé stránce.“ | Hotovo |
+| A12 | Anna | **4** hrdá | „Agent našel správnou příčinu ve dvanácti z dvanácti případů. Bez něj ve třech ze čtyř.“ | graf 12/12 a 3/4 |
+| A13 | Anna | **2** sebevědomá | „Testování s uživateli rozhraní zjednodušilo: méně textu a tlačítko Zeptat se všude.“ | Z testování s uživateli |
+| A14 | Anna | **1** vřelá | „Příště: agent, který projde všechny vrstvy a zjistí, proč spolu dvě služby nekomunikují.“ | Příště |
+| A15 | Anna | **4** hrdá | „Cluster Radar. Slepé místo najde za vás.“ | závěrečná karta |
+
+Kolikrát se který obrázek Anny objeví: 1 vřelá 7×, 2 sebevědomá 6×, 3 radost 1×, 4 hrdá 4×.
