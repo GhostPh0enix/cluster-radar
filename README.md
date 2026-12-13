@@ -87,6 +87,7 @@ docs/
 
 Předpoklady (infra repo): ArgoCD, kube-prometheus-stack s release `kps`, Gateway API, Cilium + Hubble Relay, Kyverno,
 Kagent 0.10.x. Postup a pasti: [`docs/nasazeni.md`](docs/nasazeni.md), [`argocd/README.md`](argocd/README.md).
+Nasazení do jiného clusteru (Helm nebo ArgoCD, asi 30 minut): [`docs/onboarding.md`](docs/onboarding.md).
 
 ```bash
 # jednou, tajné údaje nejsou v Gitu
