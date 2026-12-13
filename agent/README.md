@@ -42,7 +42,7 @@ měření (spec 31) a tlačítko „Proč?“.
 - Nasazení: ArgoCD aplikace `cluster-radar-agent` bere všechny `agent/*.yaml`, `radar.yaml` se nasadí sám.
 - Akceptační dotazy: `scenarios/radar-questions.yaml`, výsledky `docs/results/radar-agent.md`.
 
-Ruční dotaz bez port-forwardu (jako u scrape-investigator, viz `docs/handoff.md`):
+Ruční dotaz bez port-forwardu (přes service proxy API serveru, jako `scenarios/measure.py`):
 
 ```
 kubectl create --raw /api/v1/namespaces/kagent/services/kagent-controller:8083/proxy/api/a2a/kagent/radar/ -f q.json

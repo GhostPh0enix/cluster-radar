@@ -1,9 +1,0 @@
-[warm] Tohle je Jana. Stará se o Kubernetes e-shopu Pražírna, který prodává kávu po celém Česku.
-
-[long pause]
-
-Desítky služeb, certifikáty, metriky a alerty. A jen jedna Jana.
-
-[long pause]
-
-[playful] A zrovna dnes ráno se jí zase něco rozbilo.

@@ -5,3 +5,8 @@ node_modules/
 dist/
 .local/
 *.db
+
+# Lokální soubory (větev dev / promo-video)
+CLAUDE.md
+.claude/
+video/

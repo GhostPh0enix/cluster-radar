@@ -50,5 +50,5 @@ kubectl -n cert-manager create secret generic cloudflare-token --from-literal ap
 - [x] kps, Loki, Alloy, Grafana
 - [x] Kyverno, Kagent
 - [x] Helm chart `deploy/chart` (aplikace ze spec 20, 30, 41, 50 + PrometheusRule ze spec 20)
-- [x] ~~Kubeconfig jen pro čtení pro tým~~ nahrazeno: tým pracuje přes web a MR, do clusteru jen Jakub (anti-DDoS e-INFRA, `CLAUDE.md`)
+- [x] ~~Kubeconfig jen pro čtení pro tým~~ nahrazeno: tým pracuje přes web a MR, do clusteru jen Jakub (anti-DDoS e-INFRA)
 - [x] Chaos Mesh pro modul 3 (spec 60)

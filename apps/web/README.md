@@ -116,7 +116,7 @@ default-deny, je potřeba povolit provoz z `cluster-radar/web-backend`.
 - **Z chatu**: když odpověď agenta `radar` jmenuje doménu (`subject.host`, stránka Certifikáty nebo téma certificates)
   nebo službu (`subject.namespace` + `name`, téma metrics), kterou nikdo nesleduje, backend ji po dokončení odpovědi
   přidá (`source: chat`) a spustí kontrolu. Chat ukáže „Přidáno do sledovaných domén: … · Vrátit“.
-- Stav projektu není ve webu: je to grafická karta `video/karty/stav.html` (do videa a prezentace).
+- Stav projektu není ve webu: je to grafická karta pro prezentaci (větev `promo-video`).
 
 ## Porucha (spec 60, 61)
 

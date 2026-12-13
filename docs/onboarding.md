@@ -1,7 +1,7 @@
 # Jak nasadit Cluster Radar do jakéhokoli Kubernetes clusteru
 
 Pro správce, který má vlastní cluster a chce Cluster Radar vyzkoušet zhruba za 30 minut. Návod nepočítá s infra
-repem projektu (`metacentrum-cloud-repo`). Postup pro projektový cluster je v [`nasazeni.md`](nasazeni.md).
+repem projektu (platformu si připravíte podle kapitoly 2).
 
 ## 1. Co dostanete
 

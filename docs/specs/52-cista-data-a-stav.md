@@ -52,5 +52,5 @@ a na konci stránku se stavem projektu. Ukázková data přitom zůstanou.
 
 ## 4. Stav projektu
 
-Není stránka webu (původně `/stav`, odebráno 13. 12.). Je to grafická karta `video/karty/stav.html` → `stav.png`
+Není stránka webu (původně `/stav`, odebráno 13. 12.). Je to grafická karta ve větvi `promo-video` (`video/karty/stav.html` → `stav.png`)
 (1920×1080) do závěru videa a do prezentace.
