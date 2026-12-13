@@ -37,7 +37,7 @@ SCENES = [
         ("J01", "out/platby.webm", 3, 6, {}),
         ("A01", "out/platby.webm", 6, 9, {}),
         ("A02", "out/platby.webm", 9, 12, {}),
-        ("J02", "out/platby.webm", 12, 19, {"zoom": (960, 540, 960, 540)}),
+        ("J02", "out/platby.webm", 12, 19, {}),
         ("A03", "out/platby.webm", 19, 56, {}),
         ("A04", "out/platby.webm", 56.5, 64, {"hold": 2.0}),
         ("J03", "out/platby.webm", 64, 72, {"hold": 1.2}),
@@ -45,14 +45,14 @@ SCENES = [
     ("titul", "fade", [("A05", "karty/uvod.png", 0, 0, {"hold": 2.0})]),
     ("certifikat", "smoothleft", [
         ("J04", "out/certifikat.webm", 0, 5, {}),
-        ("A06", "out/certifikat.webm", 5.5, 9, {}),
-        ("J05", "out/certifikat.webm", 9, 15, {"zoom": (960, 540, 960, 540)}),
+        ("A06", "out/certifikat.webm", 5.5, 9, {"chibi": "anna"}),
+        ("J05", "out/certifikat.webm", 9, 15, {"chibi": "nikdo"}),
         ("A07", "out/certifikat.webm", 59.5, 71, {"hold": 1.5}),
     ]),
     ("porucha", "fade", [
         ("J06", "out/porucha.webm", 0, 4, {}),
         ("A08", "out/porucha.webm", 4, 7, {}),
-        ("J07", "out/porucha.webm", 7, 12, {"zoom": (960, 540, 960, 540)}),
+        ("J07", "out/porucha.webm", 7, 12, {}),
         ("A09", "out/porucha.webm", 44, 66, {"hold": 2.0}),
         (None, "karty/mezi.png", 0, 0, {"silent": 1.6}),
         ("A10", "out/porucha.webm", 274, 280, {"hold": 1.0}),
@@ -88,12 +88,12 @@ def png_size(path):
 
 
 def frame(src, opt):
-    return opt.get("frame", src.endswith(".webm"))
+    return opt.get("frame", False)  # rámeček 70 % (dnes nepoužité, stránky jdou přes celou obrazovku)
 
 
 def chibi_layer(state, speaker, layout):
     """Vrstvy chibi: Jana vlevo, Anna vpravo. Mluvčí plně, druhá postava ztlumená a menší (zarovnané dolů)."""
-    tag = layout if layout in ("velka", "ramec") else "roh"
+    tag = {"obsah-male": "roh"}.get(layout, layout if layout in ("velka", "ramec", "obsah") else "roh")
     out = []
     for who in ("jana", "anna"):
         active = who == speaker or tag == "velka"  # v předmluvě jsou vidět obě naplno
@@ -102,6 +102,10 @@ def chibi_layer(state, speaker, layout):
         if tag == "velka":
             x = 90 if who == "jana" else 1920 - w - 90
             y = 1080 - h - 10
+        elif layout in ("obsah", "obsah-male"):
+            # stránka přes celou obrazovku: dole v prázdné části obsahu, Jana vpravo od menu, Anna vlevo od chatu
+            x = 290 if who == "jana" else 1420 - w
+            y = 1080 - h
         elif tag == "ramec":
             # pod zmenšeným obrazem (konec rámečku y=776): nic důležitého nezakrývají
             x = 14 if who == "jana" else 1920 - w - 14
@@ -228,8 +232,14 @@ def main():
                 state[who] = img
                 speaker = "anna" if line[0] in "AB" else "jana"
             # Postavičky jen v předmluvě (velké) a ve scénách s rámečkem; na kartách (titul, stav, závěr) ne.
-            layout = opt.get("layout", "ramec" if frame(src, opt) else None)
+            layout = opt.get("layout", "ramec" if frame(src, opt) else ("obsah" if src.endswith(".webm") else None))
             layers = chibi_layer(state, speaker, layout) if layout else []
+            # Kde by postavička zakryla důležitý obsah (seznam domén), jen jedna nebo žádná.
+            only = opt.get("chibi")
+            if only == "nikdo":
+                layers = []
+            elif only:
+                layers = [l for l in layers if f"/{only}-" in l[0]]
             cmd, out, dur = shot(n, line, src, a, b, opt, lines, voice, layers)
             sh += [f'echo "{n:02d} {name} {line or "-"} {dur}s"', cmd]
             outs.append(out)
