@@ -1,11 +1,13 @@
 # Cluster Radar: odevzdání
 
+Semestrální projekt · ENC-AI Umělá inteligence
+
 ## Řešitelský tým
 
 - Jakub Kaderka: platforma, nasazení, webové rozhraní
-- Anna (TODO příjmení): kontrola certifikátů
+- Anna Gurina: kontrola certifikátů
 - Adam Žingor: AI agent, Hubble MCP
-- Jana Tugusheva: kontrola sběru metrik, scénáře poruch, měření
+- Iana Tugusheva: kontrola sběru metrik, scénáře poruch, měření
 
 ## Video prezentace
 

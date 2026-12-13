@@ -59,10 +59,10 @@ SCENES = [
         ("J08", "out/porucha.webm", 280, 283, {"hold": 0.6}),
     ]),
     ("stav", "fadeblack", [
-        ("A11", "karty/stav.png", 0, 0, {"box": ["hotovo", "moduly"], "hold": 0.8, "frame": True}),
-        ("A12", "karty/stav.png", 0, 0, {"box": ["graf"], "hold": 0.8, "frame": True}),
-        ("A13", "karty/stav.png", 0, 0, {"box": ["testovani"], "hold": 0.8, "frame": True}),
-        ("A14", "karty/stav.png", 0, 0, {"box": ["pristi"], "hold": 0.8, "frame": True}),
+        ("A11", "karty/stav.png", 0, 0, {"box": ["hotovo", "moduly"], "hold": 0.8}),
+        ("A12", "karty/stav.png", 0, 0, {"box": ["graf"], "hold": 0.8}),
+        ("A13", "karty/stav.png", 0, 0, {"box": ["testovani"], "hold": 0.8}),
+        ("A14", "karty/stav.png", 0, 0, {"box": ["pristi"], "hold": 0.8}),
     ]),
     ("konec", None, [("A15", "karty/konec.png", 0, 0, {"hold": 2.0})]),
 ]
@@ -103,7 +103,7 @@ def chibi_layer(state, speaker, layout):
             x = 90 if who == "jana" else 1920 - w - 90
             y = 1080 - h - 10
         elif tag == "ramec":
-            # pod zmenšeným obrazem (konec rámečku y=884): nic důležitého nezakrývají
+            # pod zmenšeným obrazem (konec rámečku y=776): nic důležitého nezakrývají
             x = 14 if who == "jana" else 1920 - w - 14
             y = 1080 - 4 - h
         else:
@@ -189,11 +189,11 @@ def shot(n, line, src, a, b, opt, lines, voice, layers):
     out = f"out/build/{n:02d}-{line or 'ticho'}.mp4"
     cin = " ".join(f"-i {p}" for p, _, _ in layers)
     if frame(src, opt):
-        # Obraz zmenšený na 80 % v rámečku nahoře uprostřed, pod ním a po stranách místo pro postavičky.
+        # Obraz zmenšený na 70 % v rámečku nahoře uprostřed, pod ním a po stranách místo pro postavičky.
         cin += f" -loop 1 -t {dur} -i karty/pozadi.png"
         bg = 2 + len(layers)
-        chain = [f"[0:v]{vf},trim=0:{dur},setpts=PTS-STARTPTS,scale=1536:864,pad=1540:868:2:2:color=0x3a3f58[ui]",
-                 f"[{bg}:v]scale=1920:1080,format=yuv420p[bgv]", "[bgv][ui]overlay=190:16[b0]"]
+        chain = [f"[0:v]{vf},trim=0:{dur},setpts=PTS-STARTPTS,scale=1344:756,pad=1348:760:2:2:color=0x3a3f58[ui]",
+                 f"[{bg}:v]scale=1920:1080,format=yuv420p[bgv]", "[bgv][ui]overlay=286:16[b0]"]
     else:
         chain = [f"[0:v]{vf},trim=0:{dur},setpts=PTS-STARTPTS[b0]"]
     prev = "b0"
@@ -227,7 +227,9 @@ def main():
                 who, img = CHIBI[line]
                 state[who] = img
                 speaker = "anna" if line[0] in "AB" else "jana"
-            layers = chibi_layer(state, speaker, opt.get("layout", "ramec" if frame(src, opt) else "roh"))
+            # Postavičky jen v předmluvě (velké) a ve scénách s rámečkem; na kartách (titul, stav, závěr) ne.
+            layout = opt.get("layout", "ramec" if frame(src, opt) else None)
+            layers = chibi_layer(state, speaker, layout) if layout else []
             cmd, out, dur = shot(n, line, src, a, b, opt, lines, voice, layers)
             sh += [f'echo "{n:02d} {name} {line or "-"} {dur}s"', cmd]
             outs.append(out)
