@@ -6,7 +6,7 @@ Nahraje tři klipy ve Full HD s viditelným kurzorem a psaním do polí:
 |---|---|---|
 | metriky | `out/metriky.webm` | Grafana „Pražírna – služby“, služba `shop/reviews` bez dat, pak dotaz agentovi na stránce Agent |
 | certifikat | `out/certifikat.webm` | Chyba certifikátu na `https://pay.gphoenix.eu`, pak Certifikáty a dotaz agentovi |
-| porucha | `out/porucha.webm` | Porucha → Nový test, agent navrhne test výpadku dvou služeb najednou (nic nespouští) |
+| porucha | `out/porucha.webm` | Porucha → Nový test, agent navrhne test výpadku služeb `storefront` a `orders-api` najednou (nic nespouští; řízená porucha je povolená jen v namespace s labelem `cluster-radar/chaos=allowed`) |
 
 Texty pro hlasy a střih: [`scenar.md`](scenar.md).
 
@@ -29,7 +29,7 @@ Texty pro hlasy a střih: [`scenar.md`](scenar.md).
 Ve složce `video` (PowerShell):
 
 ```
-docker run --rm --ipc=host --env-file .env -v "${PWD}:/work" -w /work mcr.microsoft.com/playwright:v1.49.1-noble sh -c "npm install --no-audit --no-fund --silent && node record.mjs all"
+docker run --rm --ipc=host --env-file .env -v "${PWD}:/work" -w /work -e HEADED=1 mcr.microsoft.com/playwright:v1.49.1-noble sh -c "npm install --no-audit --no-fund --silent && xvfb-run -a -s '-screen 0 1920x1080x24' node record.mjs all"
 ```
 
 Místo `all` jde jeden klip: `metriky`, `certifikat` nebo `porucha`.

@@ -30,7 +30,7 @@ Dva hlasy: **Petr** (správce, uživatel) a **Průvodce** (představuje produkt)
 |---|---|---|
 | Cluster Radar, stránka Porucha | Petr | „Minulý týden nám vypadla služba a nikdo si toho nevšiml. Volali nám až zákazníci.“ |
 | | Průvodce | „Tady Cluster Radar pomůže. Výpadek si vyzkoušíte dřív, než přijde doopravdy.“ |
-| Nový test, psaní: „Otestuj náhodný výpadek některých částí služeb checkout a payments zároveň…“ | Petr | „Otestuj výpadek těchhle dvou služeb najednou. Zjistíme to?“ |
+| Nový test, psaní: „Otestuj náhodný výpadek některých částí služeb storefront a orders-api zároveň…“ | Petr | „Otestuj výpadek těchhle dvou služeb najednou. Zjistíme to?“ |
 | Návrh testu od agenta | Průvodce | „Agent navrhne test přesně na míru a řekne, jestli by alert přišel. Spustit ho můžete jedním klikem.“ |
 
 ## Konec (asi 1:55–2:00)

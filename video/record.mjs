@@ -20,12 +20,14 @@ const OUT = path.resolve("out");
 const Q_METRICS = process.env.Q_METRICS || "Nefungují mi metriky ze služby reviews v namespace shop. Proč?";
 const Q_CERT = process.env.Q_CERT || "Proč pay.gphoenix.eu hází SSL chybu?";
 const Q_CHAOS = process.env.Q_CHAOS ||
-  "Otestuj náhodný výpadek některých částí služeb checkout a payments zároveň. Zjistíme to?";
+  "Otestuj náhodný výpadek některých částí služeb storefront a orders-api zároveň. Zjistíme to?";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// need reads a credential. A .env file written on Windows can have quotes and CRLF line ends, and docker --env-file
+// keeps both in the value, so they are removed here.
 function need(name) {
-  const value = process.env[name];
+  const value = (process.env[name] || "").trim().replace(/^(["'])(.*)\1$/, "$2");
   if (!value) throw new Error(`missing environment variable ${name} (see README.md)`);
   return value;
 }
@@ -71,8 +73,15 @@ async function grafanaLogin(browser) {
   await page.goto(`${GRAFANA}/login`);
   await page.locator('input[name="user"]').fill(need("GRAFANA_USER"));
   await page.locator('input[name="password"]').fill(need("GRAFANA_PASS"));
-  await page.locator('button[type="submit"]').click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
+  await page.locator('input[name="password"]').press("Enter");
+  try {
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
+  } catch (e) {
+    // A screenshot of the login page shows why (for example a wrong password or an SSO only login). No retry.
+    await page.screenshot({ path: path.join(OUT, "grafana-login.png") });
+    await context.close();
+    throw new Error(`Grafana login failed, see out/grafana-login.png (${e.message.split("\n")[0]})`);
+  }
   await context.storageState({ path: statePath });
   await context.close();
   return statePath;
@@ -91,6 +100,8 @@ async function sceneMetrics(page) {
   await page.goto(`${RADAR}/moduly/diagnostika-metrik`);
   await page.getByLabel("Dotaz pro agenta").last().waitFor({ timeout: 30_000 });
   await sleep(1500);
+  // A new thread, so the video shows no older conversation above the answer.
+  await click(page, page.getByText("Nové vlákno").first());
   await ask(page, Q_METRICS);
   await sleep(3000);
 }
@@ -154,11 +165,12 @@ async function record(browser, name, grafanaState) {
 
 async function main() {
   const which = process.argv[2] || "all";
-  const names = which === "all" ? Object.keys(SCENES) : [which];
+  const names = which === "all" ? Object.keys(SCENES) : which.split(",");
   if (!names.every((n) => SCENES[n])) throw new Error(`unknown scene "${which}", use ${Object.keys(SCENES).join("|")}|all`);
   await mkdir(OUT, { recursive: true });
 
-  const browser = await chromium.launch({ args: ["--lang=cs-CZ"] });
+  // A browser with a window (on the virtual screen of xvfb-run) draws the certificate error page, headless does not.
+  const browser = await chromium.launch({ headless: process.env.HEADED !== "1", args: ["--lang=cs-CZ"] });
   let ok = true;
   try {
     const grafanaState = names.includes("metriky") ? await grafanaLogin(browser) : undefined;
