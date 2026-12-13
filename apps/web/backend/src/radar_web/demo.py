@@ -654,9 +654,10 @@ SEED_CHATS = [
 
 
 def seed(db) -> None:
-    """Naplní prázdnou DB: kontrola certifikátů a sběru metrik demo prostředí a pár chatů s agentem.
+    """Naplní prázdnou DB profilu `ukazka`: kontrola certifikátů, sledované služby a jejich kontrola, pár chatů.
 
     Sledované domény se neplní: Certifikáty začínají prázdným stavem a „Nalezeno v clusteru“ (scénář videa).
+    Profil `cista` (spec 52) se neplní vůbec.
     """
     from . import scrape  # scrape demo data, bez cyklu při importu
 
@@ -668,6 +669,7 @@ def seed(db) -> None:
         db.finish_run(run["run_id"], run)
 
         services = scrape.parse_services("\n".join(DEMO_SERVICES))
+        db.add_watched_services([(s["namespace"], s["service"]) for s in services], "manual")
         results = [scrape.service_result(s["namespace"], s["service"], scrape.demo_check(**s)) for s in services]
         run_id = str(uuid.uuid4())
         db.create_run(run_id, "scrape-check")

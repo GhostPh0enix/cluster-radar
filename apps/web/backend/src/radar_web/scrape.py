@@ -1,7 +1,7 @@
-"""Kontrola sběru metrik pro seznam služeb (proposal cíl 2, spec 30 + 50).
+"""Kontrola sběru metrik pro seznam služeb (proposal cíl 2, spec 30 + 50, sledované služby spec 52).
 
-Vstup je seznam služeb (text nebo CSV). Pro každou službu web zavolá scrape-check `POST /api/v1/check`
-a výsledky uloží jako jeden běh modulu `scrape-check`. V demo režimu vrací výsledky pro demo
+Vstup jsou sledované služby (tabulka `watched_services`, za profil dat) nebo jednorázový seznam (text nebo CSV).
+Pro každou službu web zavolá scrape-check `POST /api/v1/check` a výsledky uloží jako jeden běh modulu `scrape-check`. V demo režimu vrací výsledky pro demo
 prostředí (spec 32) a měřicí sadu („první fail“ ze spec 30, scénáře S00–S10).
 """
 
@@ -151,7 +151,19 @@ def demo_check(namespace: str, service: str) -> dict[str, Any]:
 
 
 class ScrapeRunIn(BaseModel):
-    services: str = Field(min_length=3, max_length=20000)
+    # Bez seznamu (nebo prázdný) = sledované služby.
+    services: str | None = Field(default=None, max_length=20000)
+
+
+class ServicesIn(BaseModel):
+    services: list[str] = Field(min_length=1, max_length=MAX_SERVICES)
+    source: str = Field(default="manual", pattern="^(manual|chat)$")
+
+
+def normalize_service(raw: str) -> tuple[str, str] | None:
+    """`Shop/Storefront` → (`shop`, `storefront`). Neplatné jméno → None."""
+    parsed = parse_services(raw)
+    return (parsed[0]["namespace"], parsed[0]["service"]) if len(parsed) == 1 else None
 
 
 def now_iso() -> str:
@@ -177,14 +189,59 @@ def register(app: FastAPI, db: Database, settings: Settings, pool: Executor, aut
         except Exception as exc:  # noqa: BLE001 - chyba se ukáže v UI
             db.finish_run(run_id, None, error=f"Neočekávaná chyba: {type(exc).__name__}")
 
+    def start_run(services: list[dict[str, str]], trigger: str = "manual") -> str:
+        run_id = str(uuid.uuid4())
+        db.create_run(run_id, "scrape-check", trigger=trigger)
+        pool.submit(job, run_id, services)
+        return run_id
+
+    def watched() -> list[dict[str, str]]:
+        return [{"namespace": w["namespace"], "service": w["service"]} for w in db.list_watched_services()]
+
+    def start_watched(trigger: str) -> str | None:
+        services = watched()
+        return start_run(services, trigger) if services else None
+
     @app.post("/api/runs/scrape-check", dependencies=auth, status_code=202)
-    def start(body: ScrapeRunIn) -> dict[str, Any]:
-        services = parse_services(body.services)
-        if not services:
-            raise HTTPException(422, "Žádná platná služba. Formát: namespace/service na řádek.")
+    def start(body: ScrapeRunIn | None = None) -> dict[str, Any]:
+        text = (body.services if body else None) or ""
+        if text.strip():
+            services = parse_services(text)
+            if not services:
+                raise HTTPException(422, "Žádná platná služba. Formát: namespace/service na řádek.")
+        else:
+            services = watched()
+            if not services:
+                raise HTTPException(409, "Nesledujete žádnou službu. Nejdřív nějakou přidejte.")
         if len(services) > MAX_SERVICES:
             raise HTTPException(422, f"Najednou nejvýš {MAX_SERVICES} služeb.")
-        run_id = str(uuid.uuid4())
-        db.create_run(run_id, "scrape-check")
-        pool.submit(job, run_id, services)
+        run_id = start_run(services)
         return {"run_id": run_id, "status": "running", "services": len(services)}
+
+    # ------------------------------------------------------------------ sledované služby (spec 52)
+
+    @app.get("/api/metrics/services", dependencies=auth)
+    def list_services() -> dict[str, Any]:
+        return {"services": db.list_watched_services()}
+
+    @app.post("/api/metrics/services", dependencies=auth)
+    def add_services(body: ServicesIn) -> dict[str, Any]:
+        parsed, invalid = [], []
+        for raw in body.services:
+            norm = normalize_service(raw)
+            (parsed.append(norm) if norm else invalid.append(raw))
+        if invalid:
+            raise HTTPException(422, f"Neplatná služba (namespace/service): {', '.join(invalid[:5])}")
+        current = {(w["namespace"], w["service"]) for w in db.list_watched_services()}
+        if len(current | set(parsed)) > MAX_SERVICES:
+            raise HTTPException(422, f"Sledovat jde nejvýš {MAX_SERVICES} služeb.")
+        added = db.add_watched_services(parsed, body.source)
+        return {"added": added, "services": db.list_watched_services()}
+
+    @app.delete("/api/metrics/services/{namespace}/{service}", dependencies=auth)
+    def remove_service(namespace: str, service: str) -> dict[str, Any]:
+        if not db.remove_watched_service(namespace.strip().lower(), service.strip().lower()):
+            raise HTTPException(404, "Služba se nesleduje.")
+        return {"services": db.list_watched_services()}
+
+    app.state.scrape_start = start_watched
