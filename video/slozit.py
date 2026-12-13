@@ -34,15 +34,15 @@ SCENES = [
         ("A02", "out/platby.webm", 9, 12, {}),
         ("J02", "out/platby.webm", 12, 19, {}),
         ("A03", "out/platby.webm", 19, 56, {}),
-        ("A04", "out/platby.webm", 56.5, 64, {}),
-        ("J03", "out/platby.webm", 64, 72, {"hold": 0.6}),
+        ("A04", "out/platby.webm", 56.5, 64, {"hold": 2.0}),
+        ("J03", "out/platby.webm", 64, 72, {"hold": 1.2}),
     ]),
-    ("titul", "fade", [("A05", "karty/uvod.png", 0, 0, {"hold": 1.2})]),
+    ("titul", "fade", [("A05", "karty/uvod.png", 0, 0, {"hold": 2.0})]),
     ("certifikat", "smoothleft", [
         ("J04", "out/certifikat.webm", 0, 5, {}),
         ("A06", "out/certifikat.webm", 5.5, 9, {}),
         ("J05", "out/certifikat.webm", 9, 15, {}),
-        ("A07", "out/certifikat.webm", 59.5, 71, {"hold": 0.5}),
+        ("A07", "out/certifikat.webm", 59.5, 71, {"hold": 1.5}),
     ]),
     ("porucha", "fade", [
         ("J06", "out/porucha.webm", 0, 4, {}),
@@ -50,14 +50,14 @@ SCENES = [
         ("J07", "out/porucha.webm", 7, 12, {}),
         ("A09", "out/porucha.webm", 44, 66, {"hold": 2.0}),
         (None, "karty/mezi.png", 0, 0, {"silent": 1.6}),
-        ("A10", "out/porucha.webm", 274, 280, {}),
+        ("A10", "out/porucha.webm", 274, 280, {"hold": 1.0}),
         ("J08", "out/porucha.webm", 280, 283, {"hold": 0.6}),
     ]),
     ("stav", "fadeblack", [
-        ("A11", "karty/stav.png", 0, 0, {"box": ["hotovo", "moduly"]}),
-        ("A12", "karty/stav.png", 0, 0, {"box": ["graf"]}),
-        ("A13", "karty/stav.png", 0, 0, {"box": ["testovani"]}),
-        ("A14", "karty/stav.png", 0, 0, {"box": ["pristi"]}),
+        ("A11", "karty/stav.png", 0, 0, {"box": ["hotovo", "moduly"], "hold": 0.8}),
+        ("A12", "karty/stav.png", 0, 0, {"box": ["graf"], "hold": 0.8}),
+        ("A13", "karty/stav.png", 0, 0, {"box": ["testovani"], "hold": 0.8}),
+        ("A14", "karty/stav.png", 0, 0, {"box": ["pristi"], "hold": 0.8}),
     ]),
     ("konec", None, [("A15", "karty/konec.png", 0, 0, {"hold": 2.0})]),
 ]
@@ -120,9 +120,10 @@ def shot(n, line, src, a, b, opt, lines, voice):
         length = b - a
         vin = f"-ss {a} -t {length} -i {src}"
         speed = length / dur
-        vf = (f"setpts=PTS/{speed:.4f}" if speed > 1 else
-              f"setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={dur - length + 0.5:.3f}")
-        vf += ",scale=1920:1080,fps=30"
+        # fps=30 před tpad: klipy z Playwrightu mají proměnnou snímkovou frekvenci, tpad by jinak nedržel snímek.
+        vf = (f"setpts=(PTS-STARTPTS)/{speed:.4f},fps=30" if speed > 1 else
+              f"setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration={dur - length + 0.5:.3f}")
+        vf += ",scale=1920:1080"
     if line:
         ain = f"-i {voice[line[0]]}"
         af = (f"[1:a]atrim={la}:{lb},asetpts=PTS-STARTPTS,adelay={int(PAD_BEFORE * 1000)}:all=1,apad,atrim=0:{dur},"
@@ -157,30 +158,56 @@ def main():
         lst = build / f"scena-{name}.txt"
         lst.write_text("".join(f"file '{Path(o).name}'\n" for o in outs), newline="\n")
         sf = f"out/build/scena-{name}.mp4"
-        sh.append(f"ffmpeg -y -hide_banner -loglevel error -f concat -safe 0 -i {lst.relative_to(ROOT).as_posix()} -c copy {sf}")
+        sh.append(f"ffmpeg -y -hide_banner -loglevel error -f concat -safe 0 -i {lst.relative_to(ROOT).as_posix()} -fflags +genpts {ENC} {sf}")
         scene_files.append(sf)
         scene_durs.append(total)
 
-    # Prolínačky mezi scénami (xfade obraz, acrossfade zvuk).
-    inputs = " ".join(f"-i {f}" for f in scene_files)
-    fv, fa, offset, prev_v, prev_a = [], [], 0.0, "0:v", "0:a"
-    for i in range(1, len(scene_files)):
-        trans = SCENES[i - 1][1] or "fade"
-        offset += scene_durs[i - 1] - XFADE
-        fv.append(f"[{prev_v}][{i}:v]xfade=transition={trans}:duration={XFADE}:offset={offset:.3f}[v{i}]")
-        fa.append(f"[{prev_a}][{i}:a]acrossfade=d={XFADE}[a{i}]")
-        prev_v, prev_a = f"v{i}", f"a{i}"
-    total = sum(scene_durs) - XFADE * (len(scene_files) - 1)
-    fv.append(f"[{prev_v}]fade=t=out:st={total - 1.2:.3f}:d=1.2[vout]")
-    sh.append(f'ffmpeg -y -hide_banner -loglevel error {inputs} -filter_complex "{";".join(fv + fa)}" '
-              f'-map "[vout]" -map "[{prev_a}]" {ENC} -movflags +faststart out/cluster-radar.mp4')
-    sh.append('echo "hotovo: out/cluster-radar.mp4"')
     (build / "build.sh").write_text("\n".join(sh) + "\n", newline="\n")
     for (name, _, _), d in zip(SCENES, scene_durs):
         print(f"  {name:11s} {d:5.1f} s")
+    if plan_only:
+        total = sum(scene_durs) - XFADE * (len(scene_files) - 1)
+        print(f"celkem {total:.1f} s ({int(total // 60)}:{int(total % 60):02d})")
+        return
+    docker("sh out/build/build.sh")
+    final(scene_files)
+
+
+def probe(path):
+    out = docker(f"ffprobe -v error -select_streams v -show_entries stream=duration -of csv=p=0 {path}", capture=True)
+    return float(out.stdout.strip())
+
+
+def final(scene_files):
+    """Obraz: xfade scén po dvojicích. Zvuk: každá scéna se posune (adelay) přesně na začátek své scény ve výsledném
+    obrazu a smíchá (amix), takže hlas nikdy neujede od obrazu."""
+    durs = [probe(f) for f in scene_files]
+    starts, t = [], 0.0
+    for d in durs:
+        starts.append(t)
+        t += d - XFADE
+    total = t + XFADE
+    sh = ["set -e", f"cp {scene_files[0]} out/build/acc-0.mp4"]
+    acc = durs[0]
+    for i in range(1, len(scene_files)):
+        trans = SCENES[i - 1][1] or "fade"
+        sh.append(f'ffmpeg -y -hide_banner -loglevel error -i out/build/acc-{i - 1}.mp4 -i {scene_files[i]} -filter_complex '
+                  f'"[0:v][1:v]xfade=transition={trans}:duration={XFADE}:offset={acc - XFADE:.3f}[v]" -map "[v]" -an '
+                  f'-c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 30 out/build/acc-{i}.mp4')
+        acc = acc + durs[i] - XFADE
+    ins = " ".join(f"-i {f}" for f in scene_files)
+    delays = ";".join(f"[{i}:a]adelay={int(st * 1000)}:all=1[a{i}]" for i, st in enumerate(starts))
+    mix = "".join(f"[a{i}]" for i in range(len(scene_files)))
+    sh.append(f'ffmpeg -y -hide_banner -loglevel error {ins} -filter_complex "{delays};{mix}amix=inputs={len(scene_files)}:'
+              f'normalize=0:duration=longest,atrim=0:{total:.3f}[a]" -map "[a]" -c:a aac -b:a 160k out/build/zvuk.m4a')
+    last = f"out/build/acc-{len(scene_files) - 1}.mp4"
+    sh.append(f'ffmpeg -y -hide_banner -loglevel error -i {last} -i out/build/zvuk.m4a -filter_complex '
+              f'"[0:v]fade=t=out:st={total - 1.2:.3f}:d=1.2[v];[1:a]afade=t=out:st={total - 1.2:.3f}:d=1.2[a]" '
+              f'-map "[v]" -map "[a]" -t {total:.3f} {ENC} -movflags +faststart out/cluster-radar.mp4')
+    sh.append('echo "hotovo: out/cluster-radar.mp4"')
+    (ROOT / "out/build/final.sh").write_text("\n".join(sh) + "\n", newline="\n")
     print(f"celkem {total:.1f} s ({int(total // 60)}:{int(total % 60):02d})")
-    if not plan_only:
-        docker("sh out/build/build.sh")
+    docker("sh out/build/final.sh")
 
 
 if __name__ == "__main__":
