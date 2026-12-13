@@ -161,6 +161,8 @@ export default function Chaos() {
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
   const [mode, setMode] = useState("ask"); // ask = Zeptat se, new = Nový test
+  const [showBuiltin, setShowBuiltin] = useState(false);
+  const { data: profile } = useApi("/profile");
   const chat = useAgentChat();
 
   useEffect(() => {
@@ -185,6 +187,9 @@ export default function Chaos() {
   }, [selectedId, reload, reloadScenarios]);
 
   const busy = runs?.some((r) => r.status === "running");
+  const cleanMode = profile?.active && profile.active !== "ukazka";
+  const builtin = (scenarios || []).filter((s) => !s.saved);
+  const visible = cleanMode && !showBuiltin ? (scenarios || []).filter((s) => s.saved) : (scenarios || []);
   // Kontext pro agenta: vybraný běh (scénář, výsledek, očekávaný alert), u nového testu seznam testů.
   const st = run ? run.live || run.result || {} : null;
   const tests = (scenarios || []).map((s) => s.id);
@@ -244,9 +249,22 @@ export default function Chaos() {
 
       {error || scnError ? <div className="banner warn"><AlertTriangle /><span className="grow">{error || scnError}</span></div> : null}
 
+      {/* Čistá data: vestavěné testy z clusteru schované, uživatel začíná od nuly (Nový test). */}
       <div className="card tests" style={{ marginBottom: 16 }}>
+        {cleanMode && !visible.length ? (
+          <div className="empty">
+            <Flame />
+            <div>Zatím žádný test. Popište, co chcete otestovat, a test navrhne agent.</div>
+            <div className="row-title" style={{ justifyContent: "center", marginTop: 10 }}>
+              <button className="btn btn-primary" onClick={() => { setMode("new"); chat.openNew(); }}><Plus /> Nový test</button>
+              {builtin.length ? (
+                <button className="btn btn-ghost btn-sm" onClick={() => setShowBuiltin(true)}>Vestavěné testy ({builtin.length})</button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         <ul className="list">
-          {(scenarios || []).map((s) => (
+          {visible.map((s) => (
             <li className="list-item" key={s.id} title={s.description || undefined}>
               <span className="sid mono faint">{s.id}</span>
               <div className="grow">
@@ -268,7 +286,7 @@ export default function Chaos() {
         {!scenarios && !scnError ? <div className="empty"><Loader2 className="spin" /></div> : null}
       </div>
 
-      {run ? <RunDetail run={run} /> : <div className="card empty"><Flame /><div>Zatím žádný běh.</div></div>}
+      {run ? <RunDetail run={run} /> : cleanMode ? null : <div className="card empty"><Flame /><div>Zatím žádný běh.</div></div>}
 
       <AgentChat
         chat={chat} page="porucha" context={context} examples={examples}

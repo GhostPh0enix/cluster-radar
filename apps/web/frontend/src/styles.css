@@ -537,11 +537,11 @@ h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted)
 .status-cols { align-items: start; }
 .status-col { border-top: 3px solid var(--line-strong); }
 .status-col.pass { border-top-color: var(--ok); }
-.status-col.brand { border-top-color: var(--brand-400); }
+.status-col.accent { border-top-color: var(--brand-400); }
 .status-col.violet { border-top-color: var(--violet); }
 .status-col-icon { width: 18px; height: 18px; }
 .status-col-icon.pass { color: var(--ok); }
-.status-col-icon.brand { color: var(--brand-400); }
+.status-col-icon.accent { color: var(--brand-400); }
 .status-col-icon.violet { color: var(--violet); }
 .st-group { display: flex; flex-direction: column; gap: 6px; }
 .st-title { display: flex; align-items: center; gap: 8px; color: var(--ink-strong); }

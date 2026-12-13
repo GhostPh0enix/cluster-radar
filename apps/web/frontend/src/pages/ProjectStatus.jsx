@@ -86,7 +86,7 @@ export default function ProjectStatus() {
           </div>
         </Column>
 
-        <Column icon={Users} title="Z uživatelského testování" tone="brand">
+        <Column icon={Users} title="Z uživatelského testování" tone="accent">
           {FEEDBACK.map((f) => (
             <div className="st-change" key={f.was}>
               <div className="faint st-was">{f.was}</div>
