@@ -28,11 +28,16 @@ AREAS = {
 # Scény: (název, přechod do další scény, záběry). Záběr: (replika nebo None, zdroj, od, do, volby).
 # Zdroj = klip v out/ nebo karta v karty/. Volby: hold (s navíc), silent (délka bez hlasu), box (oblasti karty).
 SCENES = [
+    ("predmluva", "fade", [
+        ("B01", "karty/predmluva-1.png", 0, 0, {"layout": "velka", "hold": 0.4}),
+        ("B02", "karty/predmluva-2.png", 0, 0, {"layout": "velka", "hold": 0.4}),
+        ("B03", "karty/predmluva-3.png", 0, 0, {"layout": "velka", "hold": 0.6}),
+    ]),
     ("platby", "fade", [
         ("J01", "out/platby.webm", 3, 6, {}),
         ("A01", "out/platby.webm", 6, 9, {}),
         ("A02", "out/platby.webm", 9, 12, {}),
-        ("J02", "out/platby.webm", 12, 19, {}),
+        ("J02", "out/platby.webm", 12, 19, {"zoom": (960, 540, 960, 540)}),
         ("A03", "out/platby.webm", 19, 56, {}),
         ("A04", "out/platby.webm", 56.5, 64, {"hold": 2.0}),
         ("J03", "out/platby.webm", 64, 72, {"hold": 1.2}),
@@ -41,26 +46,71 @@ SCENES = [
     ("certifikat", "smoothleft", [
         ("J04", "out/certifikat.webm", 0, 5, {}),
         ("A06", "out/certifikat.webm", 5.5, 9, {}),
-        ("J05", "out/certifikat.webm", 9, 15, {}),
+        ("J05", "out/certifikat.webm", 9, 15, {"zoom": (960, 540, 960, 540)}),
         ("A07", "out/certifikat.webm", 59.5, 71, {"hold": 1.5}),
     ]),
     ("porucha", "fade", [
         ("J06", "out/porucha.webm", 0, 4, {}),
         ("A08", "out/porucha.webm", 4, 7, {}),
-        ("J07", "out/porucha.webm", 7, 12, {}),
+        ("J07", "out/porucha.webm", 7, 12, {"zoom": (960, 540, 960, 540)}),
         ("A09", "out/porucha.webm", 44, 66, {"hold": 2.0}),
         (None, "karty/mezi.png", 0, 0, {"silent": 1.6}),
         ("A10", "out/porucha.webm", 274, 280, {"hold": 1.0}),
         ("J08", "out/porucha.webm", 280, 283, {"hold": 0.6}),
     ]),
     ("stav", "fadeblack", [
-        ("A11", "karty/stav.png", 0, 0, {"box": ["hotovo", "moduly"], "hold": 0.8}),
-        ("A12", "karty/stav.png", 0, 0, {"box": ["graf"], "hold": 0.8}),
-        ("A13", "karty/stav.png", 0, 0, {"box": ["testovani"], "hold": 0.8}),
-        ("A14", "karty/stav.png", 0, 0, {"box": ["pristi"], "hold": 0.8}),
+        ("A11", "karty/stav.png", 0, 0, {"box": ["hotovo", "moduly"], "hold": 0.8, "frame": True}),
+        ("A12", "karty/stav.png", 0, 0, {"box": ["graf"], "hold": 0.8, "frame": True}),
+        ("A13", "karty/stav.png", 0, 0, {"box": ["testovani"], "hold": 0.8, "frame": True}),
+        ("A14", "karty/stav.png", 0, 0, {"box": ["pristi"], "hold": 0.8, "frame": True}),
     ]),
     ("konec", None, [("A15", "karty/konec.png", 0, 0, {"hold": 2.0})]),
 ]
+
+
+# Chibi (video/chibi.md): obrázek k replice. Kdo nemluví, drží poslední obrázek a je ztlumený (out/chibi/*-tlum.png).
+CHIBI = {
+    "B01": ("jana", 4), "B02": ("jana", 2), "B03": ("jana", 1),
+    "J01": ("jana", 1), "J02": ("jana", 2), "J03": ("jana", 3), "J04": ("jana", 1), "J05": ("jana", 2),
+    "J06": ("jana", 1), "J07": ("jana", 2), "J08": ("jana", 4),
+    "A01": ("anna", 2), "A02": ("anna", 1), "A03": ("anna", 2), "A04": ("anna", 2), "A05": ("anna", 4),
+    "A06": ("anna", 1), "A07": ("anna", 2), "A08": ("anna", 1), "A09": ("anna", 2), "A10": ("anna", 3),
+    "A11": ("anna", 4), "A12": ("anna", 4), "A13": ("anna", 2), "A14": ("anna", 1), "A15": ("anna", 4),
+}
+# V předmluvě mluví Anna (B), ale obrázek Jany se mění podle toho, co Anna o Janě říká.
+PROLOG_ANNA = 1
+
+
+def png_size(path):
+    with open(ROOT / path, "rb") as f:
+        head = f.read(24)
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def frame(src, opt):
+    return opt.get("frame", src.endswith(".webm"))
+
+
+def chibi_layer(state, speaker, layout):
+    """Vrstvy chibi: Jana vlevo, Anna vpravo. Mluvčí plně, druhá postava ztlumená a menší (zarovnané dolů)."""
+    tag = layout if layout in ("velka", "ramec") else "roh"
+    out = []
+    for who in ("jana", "anna"):
+        active = who == speaker or tag == "velka"  # v předmluvě jsou vidět obě naplno
+        path = f"out/chibi/{who}-{state[who]}-{tag}{'' if active else '-tlum'}.png"
+        w, h = png_size(path)
+        if tag == "velka":
+            x = 90 if who == "jana" else 1920 - w - 90
+            y = 1080 - h - 10
+        elif tag == "ramec":
+            # pod zmenšeným obrazem (konec rámečku y=884): nic důležitého nezakrývají
+            x = 14 if who == "jana" else 1920 - w - 14
+            y = 1080 - 4 - h
+        else:
+            x = 14 if who == "jana" else 1920 - w - 16
+            y = 1080 - 8 - h
+        out.append((path, x, y))
+    return out
 
 
 ENC = "-c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -r 30 -c:a aac -b:a 160k -ar 48000 -ac 2"
@@ -73,16 +123,18 @@ def docker(args, capture=False):
 
 def voices():
     files = {Path(f).stem.lower(): f for f in glob.glob(str(ROOT / "Hlas" / "*.mp3"))}
-    jana = next((v for k, v in files.items() if k.startswith(("jana", "iana", "j"))), None)
-    anna = next((v for k, v in files.items() if k.startswith(("anna", "a"))), None)
-    if not jana or not anna:
+    jana = next((v for k, v in files.items() if k.startswith(("jana", "iana"))), None)
+    anna = next((v for k, v in files.items() if k.startswith("anna") and "predmluva" not in k), None)
+    prolog = next((v for k, v in files.items() if "predmluva" in k), None)
+    if not jana or not anna or not prolog:
         sys.exit(f"chybí nahrávky v Hlas/ (našel jsem {list(files)})")
-    return {"J": Path(jana).relative_to(ROOT).as_posix(), "A": Path(anna).relative_to(ROOT).as_posix()}
+    rel = lambda f: Path(f).relative_to(ROOT).as_posix()
+    return {"J": rel(jana), "A": rel(anna), "B": rel(prolog)}
 
 
 def expected_ids():
-    ids = re.findall(r"^\| ([JA]\d\d) \|", (ROOT / "scenar.md").read_text(encoding="utf-8"), re.M)
-    return [i for i in ids if i[0] == "J"], [i for i in ids if i[0] == "A"]
+    ids = re.findall(r"^\| ([JAB]\d\d) \|", (ROOT / "scenar.md").read_text(encoding="utf-8"), re.M)
+    return {k: [i for i in ids if i[0] == k] for k in "JAB"}
 
 
 def detect(voice, ids):
@@ -103,7 +155,7 @@ def detect(voice, ids):
     return {i: (round(a, 3), round(b, 3)) for i, (a, b) in zip(ids, segs)}
 
 
-def shot(n, line, src, a, b, opt, lines, voice):
+def shot(n, line, src, a, b, opt, lines, voice, layers):
     hold = opt.get("hold", 0)
     if line:
         la, lb = lines[line]
@@ -124,6 +176,9 @@ def shot(n, line, src, a, b, opt, lines, voice):
         vf = (f"setpts=(PTS-STARTPTS)/{speed:.4f},fps=30" if speed > 1 else
               f"setpts=PTS-STARTPTS,fps=30,tpad=stop_mode=clone:stop_duration={dur - length + 0.5:.3f}")
         vf += ",scale=1920:1080"
+        if "zoom" in opt:  # přiblížení oblasti (x, y, w, h) v souřadnicích nahrávky 1920×1080
+            zx, zy, zw, zh = opt["zoom"]
+            vf += f",crop={zw}:{zh}:{zx}:{zy},scale=1920:1080"
     if line:
         ain = f"-i {voice[line[0]]}"
         af = (f"[1:a]atrim={la}:{lb},asetpts=PTS-STARTPTS,adelay={int(PAD_BEFORE * 1000)}:all=1,apad,atrim=0:{dur},"
@@ -132,25 +187,48 @@ def shot(n, line, src, a, b, opt, lines, voice):
         ain = "-f lavfi -t {d} -i anullsrc=r=48000:cl=stereo".format(d=dur)
         af = f"[1:a]atrim=0:{dur}[a]"
     out = f"out/build/{n:02d}-{line or 'ticho'}.mp4"
-    cmd = (f'ffmpeg -y -hide_banner -loglevel error {vin} {ain} -filter_complex '
-           f'"[0:v]{vf},trim=0:{dur},setpts=PTS-STARTPTS[v];{af}" -map "[v]" -map "[a]" -t {dur} {ENC} {out}')
+    cin = " ".join(f"-i {p}" for p, _, _ in layers)
+    if frame(src, opt):
+        # Obraz zmenšený na 80 % v rámečku nahoře uprostřed, pod ním a po stranách místo pro postavičky.
+        cin += f" -loop 1 -t {dur} -i karty/pozadi.png"
+        bg = 2 + len(layers)
+        chain = [f"[0:v]{vf},trim=0:{dur},setpts=PTS-STARTPTS,scale=1536:864,pad=1540:868:2:2:color=0x3a3f58[ui]",
+                 f"[{bg}:v]scale=1920:1080,format=yuv420p[bgv]", "[bgv][ui]overlay=190:16[b0]"]
+    else:
+        chain = [f"[0:v]{vf},trim=0:{dur},setpts=PTS-STARTPTS[b0]"]
+    prev = "b0"
+    for i, (_, x, y) in enumerate(layers):
+        chain.append(f"[{prev}][{2 + i}:v]overlay={x}:{y}:format=auto[b{i + 1}]")
+        prev = f"b{i + 1}"
+    chain.append(f"[{prev}]format=yuv420p[v]")
+    cmd = (f'ffmpeg -y -hide_banner -loglevel error {vin} {ain} {cin} -filter_complex '
+           f'"{";".join(chain)};{af}" -map "[v]" -map "[a]" -t {dur} {ENC} {out}')
     return cmd, out, dur
 
 
 def main():
     plan_only = "--plan" in sys.argv
-    jids, aids = expected_ids()
+    ids = expected_ids()
     voice = voices()
-    lines = {**detect(voice["J"], jids), **detect(voice["A"], aids)}
+    lines = {}
+    for k in "JAB":
+        lines.update(detect(voice[k], ids[k]))
     (ROOT / "out/repliky.json").write_text(json.dumps(lines, indent=0))
 
     build = ROOT / "out/build"
     build.mkdir(parents=True, exist_ok=True)
     sh, scene_files, scene_durs, n = ["set -e"], [], [], 0
+    state = {"jana": 4, "anna": PROLOG_ANNA}
     for name, _, shots in SCENES:
         outs, total = [], 0.0
         for line, src, a, b, opt in shots:
-            cmd, out, dur = shot(n, line, src, a, b, opt, lines, voice)
+            speaker = None
+            if line:
+                who, img = CHIBI[line]
+                state[who] = img
+                speaker = "anna" if line[0] in "AB" else "jana"
+            layers = chibi_layer(state, speaker, opt.get("layout", "ramec" if frame(src, opt) else "roh"))
+            cmd, out, dur = shot(n, line, src, a, b, opt, lines, voice, layers)
             sh += [f'echo "{n:02d} {name} {line or "-"} {dur}s"', cmd]
             outs.append(out)
             total += dur
