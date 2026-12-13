@@ -1,7 +1,7 @@
 # Grafana dashboard „Pražírna – služby“ (spec 32). Sidecar Grafany z kube-prometheus-stack načítá ConfigMapy
 # s labelem grafana_dashboard: "1" v namespace monitoring.
 # Seznam služeb je z kube_service_info (kube-state-metrics), takže dashboard ukáže i služby bez targetu
-# („No data“ v panelech, „bez targetu“ v přehledu). Labely namespace/service/pod přidává scrape přes ServiceMonitor.
+# („No data“ v panelech i v přehledu, šedé jako u ostatních prázdných panelů). Labely namespace/service/pod přidává scrape přes ServiceMonitor.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -174,8 +174,8 @@ data:
                       "index": 1
                     },
                     "-1": {
-                      "text": "bez targetu",
-                      "color": "orange",
+                      "text": "No data",
+                      "color": "transparent",
                       "index": 2
                     }
                   }
