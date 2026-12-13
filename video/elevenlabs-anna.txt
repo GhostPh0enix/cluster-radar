@@ -1,0 +1,85 @@
+[warm] Cluster Radar. Asistent, který v Kubernetes najde příčinu problému za vás.
+
+[long pause]
+
+[calm] Takhle vypadá hned po instalaci. Žádná data, nic nastaveného. Podívejme se, jak s ním začne úplně běžná správkyně.
+
+[long pause]
+
+Cesta metrik se může přerušit na osmi místech. Hledat ručně znamená desítky minut v konfiguraci.
+
+[long pause]
+
+V Radaru zatím nic nesledujeme. Nevadí, prostě se zeptáme.
+
+[long pause]
+
+[reassuring] Agent projde stejné kroky jako zkušený admin. V clusteru nic nemění, jen čte.
+
+[long pause]
+
+Servis Monitor hledá aplikaci rivjů, ale služba se jmenuje rivjůs. Chybí jedno písmenko.
+
+[long pause]
+
+A službu si Radar rovnou přidal mezi sledované. Příště ji zkontroluje sám.
+
+[long pause]
+
+Radar sám našel všechny há té té pé es domény v clusteru. Ani tady nemusíme nic nastavovat.
+
+[long pause]
+
+Agent zkontroluje certifikát přímo na serveru. Tajné klíče přitom nikdy nevidí.
+
+[long pause]
+
+Certifikát je vystavený jen na pejments tečka gé fíniks tečka e u, ne na pej. Víme přesně, co opravit.
+
+[long pause]
+
+Doména se sama přidala mezi sledované. Až certifikát opravíte, Radar to pozná.
+
+[long pause]
+
+[warm] Výpadek si vyzkoušejte dřív, než přijde doopravdy. Test nemusíte psát, stačí ho popsat.
+
+[long pause]
+
+Agent zjistí, kde smí test běžet a které alerty služby hlídají. Pak navrhne test na míru.
+
+[long pause]
+
+Výpadek obou služeb na dvě minuty. Hlídá je alert Pražírna servis daun, takže by měl přijít.
+
+[long pause]
+
+Test se uloží a spustíte ho kdykoli znovu, jedním kliknutím.
+
+[long pause]
+
+Co jsme stihli: tři moduly. Kontrolu certifikátů, kontrolu sběru metrik a řízenou poruchu, která byla v plánu jen jako volitelná. Nad nimi celou agentní nadstavbu.
+
+[long pause]
+
+Kontroly jsou deterministické a rychlé. Agent hledá příčinu: u metrik automaticky, u certifikátů a poruch na vyžádání v chatu. A navrhuje testy poruch.
+
+[long pause]
+
+Na testovací sadě našel agent správnou příčinu ve dvanácti z dvanácti případů, bez agenta to bylo tři ze čtyř. Řízená porucha zachytila alert do minuty a odhalila slepé místo na zátěži procesoru.
+
+[long pause]
+
+[thoughtful] Uživatelské testování nám rozhraní hodně změnilo. Původně v něm bylo moc textu, teď vidíte jen výsledek. A agent byl schovaný na samostatné stránce, u problému se nedalo zeptat. To mátlo, proto je teď tlačítko Zeptat se všude a začít se dá úplně od nuly.
+
+[long pause]
+
+Do budoucna chceme agenta pro obecný troubleshooting. Ne jen co spadlo, ale proč spolu dvě služby nekomunikují: projde dé en es, síťové politiky, ingress, té el es i aplikaci, z obou směrů toku.
+
+[long pause]
+
+Odložili jsme živý průběh kroků agenta, instalaci jedním příkazem a síťové poruchy, které na našem clusteru nejdou. Návod na nasazení do jiného clusteru už ale máme.
+
+[long pause]
+
+[confident] Cluster Radar. Příčinu najde za vás.
