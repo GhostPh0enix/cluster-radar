@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, MessageCircle, Play, Plus, Radar, ShieldCheck, Trash2 } from "lucide-react";
 
 import { api, pollUntilDone, useApi } from "../api.js";
@@ -168,11 +168,11 @@ export default function Certificates() {
     api(`/runs/${selectedId}`).then(setRun).catch((e) => setError(e.message));
   }, [selectedId]);
 
-  async function startRun() {
+  // Počká na běh a ukáže jeho výsledek (Spustit, přidání domény, přidání z chatu).
+  async function followRun(id) {
     setBusy(true);
     setError(null);
     try {
-      const { run_id: id } = await api("/runs/cert-check", { method: "POST" });
       reloadRuns();
       const finished = await pollUntilDone(`/runs/${id}`);
       setSelectedId(id);
@@ -185,6 +185,28 @@ export default function Certificates() {
       setBusy(false);
     }
   }
+
+  async function startRun() {
+    try {
+      const { run_id: id } = await api("/runs/cert-check", { method: "POST" });
+      await followRun(id);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  // Odpověď v chatu přidala doménu do sledovaných (spec 52): načíst seznam a ukázat její kontrolu.
+  const followed = useRef(new Set());
+  const onChat = useCallback((m) => {
+    const items = (m?.auto_added || []).filter((a) => a.kind === "host");
+    if (!items.length) return;
+    reloadHosts();
+    const next = items.find((a) => a.watched && a.run_id && !followed.current.has(a.run_id));
+    if (next) {
+      followed.current.add(next.run_id);
+      followRun(next.run_id);
+    }
+  }, [reloadHosts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Přidání domén: uloží a rovnou je zkontroluje.
   async function addHosts(list, source) {
@@ -305,7 +327,8 @@ export default function Certificates() {
         </>
       )}
 
-      <AgentChat chat={chat} page="certifikaty" context={context} examples={examples.length ? examples : DEFAULT_EXAMPLES} />
+      <AgentChat chat={chat} page="certifikaty" context={context} examples={examples.length ? examples : DEFAULT_EXAMPLES}
+                 onChange={onChat} />
     </>
   );
 }

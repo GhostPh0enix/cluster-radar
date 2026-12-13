@@ -10,6 +10,7 @@ import Settings from "./pages/Settings.jsx";
 import Scenarios from "./pages/Scenarios.jsx";
 import ScrapeCheck from "./pages/ScrapeCheck.jsx";
 import Chaos from "./pages/Chaos.jsx";
+import ProjectStatus from "./pages/ProjectStatus.jsx";
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(
@@ -24,6 +25,7 @@ createRoot(document.getElementById("root")).render(
           <Route path="moduly/rizena-porucha" element={<Chaos />} />
           <Route path="scenare" element={<Scenarios />} />
           <Route path="nastaveni" element={<Settings />} />
+          <Route path="stav" element={<ProjectStatus />} />
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>
