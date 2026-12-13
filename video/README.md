@@ -54,3 +54,16 @@ Přegenerování (texty se mění v HTML):
 ```
 docker run --rm -v "${PWD}\..:/work" -w /work/video mcr.microsoft.com/playwright:v1.49.1-noble sh -c "ln -sf /work/video/node_modules karty/node_modules && node karty/render.mjs; rm karty/node_modules"
 ```
+
+## Složení finálního videa
+
+Nahrávky hlasů: `Hlas/Iana.mp3` (Jana) a `Hlas/Anna.mp3` (Anna), repliky oddělené pauzou. Časy replik v nahrávkách
+se najdou podle ticha (`silencedetect`) do `out/repliky.json`, pak:
+
+```
+python slozit.py
+docker run --rm --entrypoint sh -v "${PWD}:/w" -w /w jrottenberg/ffmpeg:7.1-ubuntu out/build/build.sh
+```
+
+Výsledek `out/cluster-radar.mp4` (1920×1080, 30 fps). Záběry a jejich úseky klipů jsou v `SHOTS` ve `slozit.py`:
+každý záběr se přizpůsobí délce své repliky (zrychlení čekání, podržení posledního snímku).
