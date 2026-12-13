@@ -57,13 +57,14 @@ docker run --rm -v "${PWD}\..:/work" -w /work/video mcr.microsoft.com/playwright
 
 ## Složení finálního videa
 
-Nahrávky hlasů: `Hlas/Iana.mp3` (Jana) a `Hlas/Anna.mp3` (Anna), repliky oddělené pauzou. Časy replik v nahrávkách
-se najdou podle ticha (`silencedetect`) do `out/repliky.json`, pak:
+Nahrávky hlasů do `Hlas/`: soubor začínající na `Jana` (nebo `Iana`) a na `Anna`, repliky v pořadí podle
+`scenar.md` oddělené pauzou. Pak jen:
 
 ```
 python slozit.py
-docker run --rm --entrypoint sh -v "${PWD}:/w" -w /w jrottenberg/ffmpeg:7.1-ubuntu out/build/build.sh
 ```
 
-Výsledek `out/cluster-radar.mp4` (1920×1080, 30 fps). Záběry a jejich úseky klipů jsou v `SHOTS` ve `slozit.py`:
-každý záběr se přizpůsobí délce své repliky (zrychlení čekání, podržení posledního snímku).
+Skript najde repliky podle ticha a ověří jejich počet proti `scenar.md`, každý záběr přizpůsobí délce repliky
+(zrychlí čekání, podrží poslední snímek), mezi scénami udělá prolínačky a vyrenderuje `out/cluster-radar.mp4`
+(1920×1080, 30 fps) v kontejneru `jrottenberg/ffmpeg:7.1-ubuntu`. Záběry a přechody jsou v `SCENES` ve `slozit.py`.
+`python slozit.py --plan` jen spočítá délky.

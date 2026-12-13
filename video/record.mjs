@@ -18,6 +18,7 @@ const OUT = path.resolve("out");
 
 // The questions typed in the video. Each can be changed by an environment variable without editing the script.
 const Q_METRICS = process.env.Q_METRICS || "Nefungují mi metriky ze služby reviews v namespace shop. Proč?";
+const Q_PAY = process.env.Q_PAY || "Proč nechodí metriky ze služby payments?";
 const Q_CERT = process.env.Q_CERT || "Proč pay.gphoenix.eu hází SSL chybu?";
 const Q_CHAOS = process.env.Q_CHAOS ||
   "Otestuj náhodný výpadek služeb orders-api a order-worker zároveň. Zjistíme to?";
@@ -105,6 +106,26 @@ async function sceneIntro(page) {
   await sleep(1500);
 }
 
+async function scenePayments(page) {
+  // Cold open: the payments service has no metrics in Grafana, the configuration looks fine. Radar is empty.
+  await page.goto(`${GRAFANA}/d/prazirna-sluzby/?orgId=1&var-namespace=payments&var-service=payments&from=now-1h&to=now`);
+  await page.getByText("Stav sběru metrik").first().waitFor({ timeout: 30_000 });
+  await sleep(2500);
+  await moveTo(page, page.getByText("Stav sběru metrik").first(), 1200);
+  await moveTo(page, page.getByText("Požadavky/s").first(), 1500);
+
+  await page.goto(`${RADAR}/moduly/sber-metrik`);
+  await page.getByText("Zatím nesledujete žádnou službu").first().waitFor({ timeout: 30_000 });
+  await sleep(1500);
+  await click(page, page.getByTitle("Zeptat se agenta na to, co je na stránce"));
+  await ask(page, Q_PAY);
+  await sleep(3000);
+  await closeChat(page);
+  const row = page.getByText("payments").first();
+  await row.waitFor({ timeout: 60_000 }).catch(() => {});
+  await moveTo(page, row, 2500);
+}
+
 async function sceneMetrics(page) {
   // Grafana: the dashboard of the shop's services, the reviews service has no data.
   await page.goto(`${GRAFANA}/d/prazirna-sluzby/?orgId=1&var-namespace=shop&var-service=reviews&from=now-1h&to=now`);
@@ -158,13 +179,30 @@ async function sceneChaos(page) {
     await click(page, save);
     await sleep(2000);
   }
+  // Run it (the confirm dialog is accepted) and wait for the verdict. The waiting is cut out in the edit.
+  if (process.env.RUN_TEST !== "0") {
+    page.on("dialog", (d) => d.accept());
+    const run = page.locator(".chat-panel").getByRole("button", { name: /Spustit/ }).first();
+    if (await run.count()) {
+      await moveTo(page, run, 1200);
+      await click(page, run);
+      await sleep(2500);
+    }
+    await closeChat(page);
+    const verdict = page.locator(".root-cause").filter({ hasText: /Alert (přišel|nepřišel)|Chyba/ }).first();
+    await verdict.waitFor({ timeout: 900_000 });
+    await sleep(1500);
+    await moveTo(page, verdict, 4000);
+    await sleep(2000);
+    return;
+  }
   await closeChat(page);
   const saved = page.locator(".tests .list-item").first();
   if (await saved.count()) await moveTo(page, saved, 3000);
   await sleep(1500);
 }
 
-const SCENES = { uvod: sceneIntro, metriky: sceneMetrics, certifikat: sceneCertificate, porucha: sceneChaos };
+const SCENES = { platby: scenePayments, uvod: sceneIntro, metriky: sceneMetrics, certifikat: sceneCertificate, porucha: sceneChaos };
 
 async function record(browser, name, grafanaState) {
   const context = await browser.newContext({
@@ -210,7 +248,7 @@ async function prepareClean(browser) {
 
 async function main() {
   const which = process.argv[2] || "all";
-  const names = which === "all" ? Object.keys(SCENES) : which.split(",");
+  const names = which === "all" ? ["platby", "certifikat", "porucha"] : which.split(",");
   if (!names.every((n) => SCENES[n])) throw new Error(`unknown scene "${which}", use ${Object.keys(SCENES).join("|")}|all`);
   await mkdir(OUT, { recursive: true });
 
@@ -219,7 +257,7 @@ async function main() {
   let ok = true;
   try {
     await prepareClean(browser);
-    const grafanaState = names.includes("metriky") ? await grafanaLogin(browser) : undefined;
+    const grafanaState = names.some((n) => n === "metriky" || n === "platby") ? await grafanaLogin(browser) : undefined;
     for (const name of names) ok = (await record(browser, name, grafanaState)) && ok;
   } finally {
     await browser.close();

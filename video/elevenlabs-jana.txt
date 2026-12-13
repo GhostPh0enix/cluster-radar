@@ -1,28 +1,24 @@
-[frustrated] Služba rivjůs: nou data. Proč mi zase nechodí metriky?
+[stressed] Zase! Zákazníci nemůžou zaplatit a z plateb nechodí žádná data.
 
 [long pause]
 
-[annoyed] Nefungují mi metriky ze služby rivjůs. Proč?
+[annoyed] Proč nechodí metriky ze služby payments?
 
 [long pause]
 
-[relieved] Aha! Takže stačí opravit jeden řádek.
+[amazed] Cože? Tak to by mě fakt nenapadlo.
 
 [long pause]
 
-[panicked] A teď nefungují platby! Prohlížeč hlásí chybu certifikátu.
+[panicked] A teď web plateb hlásí chybu certifikátu!
 
 [long pause]
 
-[stressed] Proč pej tečka gé fíniks tečka e u hází es es el chybu?
+[stressed] Proč pay.gphoenix.eu hází es es el chybu?
 
 [long pause]
 
-[impressed] To by mě nenapadlo ani za hodinu.
-
-[long pause]
-
-[frustrated] Minulý měsíc nám vypadla služba a nikdo si toho nevšiml. Volali nám až zákazníci.
+[frustrated] Minulý měsíc spadly objednávky a nikdo si toho nevšiml. Volali až zákazníci.
 
 [long pause]
 
@@ -30,4 +26,4 @@
 
 [long pause]
 
-[relieved] Konečně to budeme vědět dřív než zákazníci.
+[relieved] Konečně to víme dřív než zákazníci.
