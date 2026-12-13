@@ -1,10 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, Bot, ChevronDown, ChevronRight, ListChecks, Loader2, Play, ScanSearch } from "lucide-react";
+import { AlertTriangle, Bot, ChevronDown, ChevronRight, ListChecks, Loader2, Play, Plus, ScanSearch, X } from "lucide-react";
 
 import { api, pollUntilDone, useApi } from "../api.js";
 import { AgentChat, AskButton, useAgentChat } from "../chat.jsx";
-import { DEMO_SERVICES } from "../scenarios.js";
 import { Kpi, PageHead, RunPicker, StatusIcon, runSummary } from "../ui.jsx";
 
 // Spec 30: kontroly v pevném pořadí.
@@ -29,26 +28,26 @@ const SC_PROBLEM = {
   target_healthy: "Target je down",
   series_present: "Nechodí data",
 };
-// Výchozí seznam = demo prostředí (spec 32), měřicí sada S00–S10 jde vybrat čipem.
-const DEMO_LIST = DEMO_SERVICES.map((s) => s.id).join("\n");
-const SCENARIO_LIST = Array.from({ length: 11 }, (_, i) => `scn-${String(i).padStart(2, "0")}/podinfo`).join("\n");
+// Měřicí sada S00–S10 jde přidat čipem v panelu Služby.
+const SCENARIO_LIST = Array.from({ length: 11 }, (_, i) => `scn-${String(i).padStart(2, "0")}/podinfo`);
 const DEFAULT_EXAMPLES = ["Proč checkout nedává metriky?", "Proč payments nedává metriky?"];
+const ORDER = { fail: 0, error: 0, warn: 1, pass: 2 };
 
 function ServiceRows({ s, open, onToggle, onAsk }) {
   return (
     <Fragment>
-      <tr className={`clickable row-${s.status}`} onClick={onToggle}>
+      <tr className={`clickable row-${s.status || "skip"}`} onClick={onToggle}>
         <td>
           <div className="row-title">
             {open ? <ChevronDown size={16} className="faint" /> : <ChevronRight size={16} className="faint" />}
-            <StatusIcon status={s.status} />
+            <StatusIcon status={s.status || "skip"} title={s.status ? undefined : "Nezkontrolováno"} />
             <span className="nowrap"><span className="faint">{s.namespace}/</span><span className="host">{s.service}</span></span>
           </div>
         </td>
         {SC.map((c) => <td className="center" key={c.id}><StatusIcon status={s.checks?.[c.id]} title={c.label} /></td>)}
         <td className="problem">{s.first_problem ? SC_PROBLEM[s.first_problem] : null}</td>
         <td onClick={(e) => e.stopPropagation()} className="num">
-          {s.status !== "pass" ? (
+          {s.status && s.status !== "pass" ? (
             <button className="btn btn-sm" onClick={() => onAsk(s)} title="Zjistit příčinu agentem">
               <Bot /> Proč?
             </button>
@@ -69,7 +68,7 @@ function ServiceRows({ s, open, onToggle, onAsk }) {
                 </div>
               </div>
             ))}
-            {!s.findings?.length ? <div className="muted">{s.message}</div> : null}
+            {!s.findings?.length ? <div className="muted">{s.message || "Zatím nezkontrolováno."}</div> : null}
           </td>
         </tr>
       ) : null}
@@ -77,16 +76,39 @@ function ServiceRows({ s, open, onToggle, onAsk }) {
   );
 }
 
+function AddService({ onAdd, busy }) {
+  const [value, setValue] = useState("");
+  const submit = async (e) => {
+    e.preventDefault();
+    const list = value.split(/[\s,;]+/).filter(Boolean);
+    if (!list.length) return;
+    if (await onAdd(list)) setValue("");
+  };
+  return (
+    <form className="add-host" onSubmit={submit}>
+      <input className="input" placeholder="namespace/service" aria-label="Služba" value={value} onChange={(e) => setValue(e.target.value)} />
+      <button className="btn" type="submit" disabled={busy || !value.trim()}><Plus /> Přidat</button>
+    </form>
+  );
+}
+
+// Řádek tabulky = sledovaná služba, výsledek z vybraného běhu (bez něj „nezkontrolováno“).
+function serviceRow(w, result) {
+  const s = (result?.services || []).find((x) => x.namespace === w.namespace && x.service === w.service);
+  return s ? { ...s, source: w.source } : { ...w, status: null, checks: {}, first_problem: null, findings: [] };
+}
+
 export default function ScrapeCheck() {
   const navigate = useNavigate();
   const { data: runs, reload: reloadRuns } = useApi("/runs?module=scrape-check");
+  const { data: watchedData, reload: reloadWatched } = useApi("/metrics/services");
   const { data: status } = useApi("/status");
-  const [text, setText] = useState(DEMO_LIST);
   const chat = useAgentChat();
   const [editing, setEditing] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [run, setRun] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState({});
 
@@ -99,16 +121,14 @@ export default function ScrapeCheck() {
     api(`/runs/${selectedId}`).then(setRun).catch((e) => setError(e.message));
   }, [selectedId]);
 
-  async function start() {
+  async function followRun(id) {
     setBusy(true);
     setError(null);
     try {
-      const { run_id: id } = await api("/runs/scrape-check", { method: "POST", body: { services: text } });
       reloadRuns();
       const finished = await pollUntilDone(`/runs/${id}`);
       setSelectedId(id);
       setRun(finished);
-      setEditing(false);
       if (finished.error) setError(finished.error);
       reloadRuns();
     } catch (e) {
@@ -118,31 +138,84 @@ export default function ScrapeCheck() {
     }
   }
 
+  // Kontrola jde přes sledované služby (spec 52).
+  async function start() {
+    try {
+      const { run_id: id } = await api("/runs/scrape-check", { method: "POST" });
+      await followRun(id);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function addServices(list) {
+    setSaving(true);
+    setError(null);
+    try {
+      await api("/metrics/services", { method: "POST", body: { services: list } });
+      await reloadWatched();
+      start();
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeService(w) {
+    try {
+      await api(`/metrics/services/${encodeURIComponent(w.namespace)}/${encodeURIComponent(w.service)}`, { method: "DELETE" });
+      reloadWatched();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  // Odpověď v chatu přidala službu do sledovaných: načíst seznam a ukázat její kontrolu.
+  const followed = useRef(new Set());
+  const onChat = useCallback((m) => {
+    const items = (m?.auto_added || []).filter((a) => a.kind === "service");
+    if (!items.length) return;
+    reloadWatched();
+    const next = items.find((a) => a.watched && a.run_id && !followed.current.has(a.run_id));
+    if (next) {
+      followed.current.add(next.run_id);
+      followRun(next.run_id);
+    }
+  }, [reloadWatched]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // „Proč?“ jde dál na měřeného agenta scrape-investigator (spec 51) a rovnou se odešle.
   const ask = (s) => navigate(`/moduly/diagnostika-metrik?agent=scrape-investigator&send=1&q=${encodeURIComponent(
     `Ze služby ${s.service} v namespace ${s.namespace} nechodí metriky. Proč?`)}`);
-  const services = run?.result?.services || [];
-  const count = (st) => services.filter((s) => st.includes(s.status)).length;
-  const lines = text.split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).length;
+  const watched = useMemo(() => watchedData?.services || [], [watchedData]);
+  const rows = useMemo(
+    () => watched.map((w) => serviceRow(w, run?.result)).sort((a, b) => (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3)),
+    [watched, run],
+  );
+  const count = (st) => rows.filter((s) => st.includes(s.status)).length;
   const noVerify = count(["error"]);
-  const failing = services.filter((s) => s.status !== "pass");
+  const failing = rows.filter((s) => s.status && s.status !== "pass");
   const context = {
-    services: services.slice(0, 30).map((s) => ({ service: `${s.namespace}/${s.service}`, status: s.status, problem: s.first_problem })),
+    services: rows.slice(0, 30).map((s) => ({ service: `${s.namespace}/${s.service}`, status: s.status || "nezkontrolováno", problem: s.first_problem })),
   };
   const examples = failing.slice(0, 3).map((s) => `Proč ${s.service} nedává metriky?`);
+  const watchedKeys = new Set(watched.map((w) => `${w.namespace}/${w.service}`));
+  const scenariosMissing = SCENARIO_LIST.filter((k) => !watchedKeys.has(k));
 
   return (
     <>
       <PageHead
         title="Sběr metrik"
-        info="Porovná seznam služeb, ze kterých mají chodit metriky, se skutečným stavem v Prometheu. Kontroly jdou zleva doprava (Service → … → data), první červená je příčina. „Proč?“ pošle službu AI agentovi. Bez AI."
+        info="Porovná sledované služby, ze kterých mají chodit metriky, se skutečným stavem v Prometheu. Kontroly jdou zleva doprava (Service → … → data), první červená je příčina. „Proč?“ pošle službu AI agentovi. Bez AI."
       >
         <AskButton onClick={() => chat.open()} />
         <button className={`btn ${editing ? "on" : ""}`} onClick={() => setEditing(!editing)}>
-          <ListChecks /> Služby ({lines})
+          <ListChecks /> Služby ({watched.length})
         </button>
         <RunPicker runs={runs} selectedId={selectedId} onSelect={setSelectedId} describe={runSummary} />
-        <button className="btn btn-primary" onClick={start} disabled={busy || !lines}>
+        <button className="btn btn-primary" onClick={start} disabled={busy || !watched.length}>
           {busy ? <Loader2 className="spin" /> : <Play />} {busy ? "Kontroluji…" : "Zkontrolovat"}
         </button>
       </PageHead>
@@ -154,52 +227,70 @@ export default function ScrapeCheck() {
 
       {editing ? (
         <div className="card card-pad stack" style={{ gap: 10, marginBottom: 16 }}>
-          <textarea
-            className="textarea mono" style={{ minHeight: 150 }} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="namespace/service (na řádek, nebo CSV namespace,service; max 50)" aria-label="Služby"
-          />
           <div className="chips">
-            <button className="chip" onClick={() => setText(DEMO_LIST)}>Demo prostředí</button>
-            <button className="chip" onClick={() => setText(SCENARIO_LIST)}>Měřicí sada S00–S10</button>
-            <button className="chip" onClick={() => setText("")}>Vymazat</button>
+            {watched.map((w) => (
+              <span className="chip removable" key={`${w.namespace}/${w.service}`}>
+                <span className="faint">{w.namespace}/</span>{w.service}
+                <button className="chip-x" onClick={() => removeService(w)} title="Přestat sledovat"><X /></button>
+              </span>
+            ))}
+            {!watched.length ? <span className="muted">Žádná sledovaná služba.</span> : null}
+          </div>
+          <div className="chips">
+            <button className="chip" onClick={() => addServices(SCENARIO_LIST)} disabled={saving || !scenariosMissing.length}>
+              <Plus size={14} /> Měřicí sada S00–S10
+            </button>
           </div>
         </div>
       ) : null}
 
-      <div className="kpis">
-        <Kpi label="Sbírá se" value={count(["pass"])} />
-        <Kpi label="Nesbírá se" value={count(["fail", "warn"])} tone="fail" />
-        {noVerify ? <Kpi label="Nešlo ověřit" value={noVerify} tone="warn" /> : null}
-      </div>
-
-      <div className="card" style={{ overflow: "hidden" }}>
-        {services.length ? (
-          <div style={{ overflowX: "auto" }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Služba</th>
-                  {SC.map((c) => <th className="center" key={c.id} title={c.label}>{c.short}</th>)}
-                  <th>Příčina</th><th />
-                </tr>
-              </thead>
-              <tbody>
-                {services.map((s) => {
-                  const key = `${s.namespace}/${s.service}`;
-                  return (
-                    <ServiceRows key={key} s={s} open={!!open[key]} onAsk={ask}
-                                 onToggle={() => setOpen((o) => ({ ...o, [key]: !o[key] }))} />
-                  );
-                })}
-              </tbody>
-            </table>
+      {!watchedData ? (
+        <div className="empty"><Loader2 className="spin" /></div>
+      ) : !watched.length ? (
+        <div className="card empty-hosts">
+          <ScanSearch />
+          <div className="muted">Zatím nesledujete žádnou službu</div>
+          <AddService onAdd={addServices} busy={saving} />
+        </div>
+      ) : (
+        <>
+          <div className="toolbar" style={{ marginBottom: 16 }}>
+            <div className="kpis" style={{ margin: 0 }}>
+              <Kpi label="Sbírá se" value={count(["pass"])} />
+              <Kpi label="Nesbírá se" value={count(["fail", "warn"])} tone="fail" />
+              {noVerify ? <Kpi label="Nešlo ověřit" value={noVerify} tone="warn" /> : null}
+            </div>
+            <div style={{ flex: 1 }} />
+            <AddService onAdd={addServices} busy={saving} />
           </div>
-        ) : (
-          <div className="empty"><ScanSearch /><div>{runs ? "Zatím bez kontroly." : "Načítám…"}</div></div>
-        )}
-      </div>
 
-      <AgentChat chat={chat} page="metriky" context={context} examples={examples.length ? examples : DEFAULT_EXAMPLES} />
+          <div className="card" style={{ overflow: "hidden" }}>
+            <div style={{ overflowX: "auto" }}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Služba</th>
+                    {SC.map((c) => <th className="center" key={c.id} title={c.label}>{c.short}</th>)}
+                    <th>Příčina</th><th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((s) => {
+                    const key = `${s.namespace}/${s.service}`;
+                    return (
+                      <ServiceRows key={key} s={s} open={!!open[key]} onAsk={ask}
+                                   onToggle={() => setOpen((o) => ({ ...o, [key]: !o[key] }))} />
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      <AgentChat chat={chat} page="metriky" context={context} examples={examples.length ? examples : DEFAULT_EXAMPLES}
+                 onChange={onChat} />
     </>
   );
 }

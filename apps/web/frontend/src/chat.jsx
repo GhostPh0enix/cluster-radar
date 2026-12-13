@@ -1,7 +1,7 @@
 // Chat s agentem (spec 51): boční panel na stránkách modulů a celá stránka Agent.
 // Každá zpráva je vyšetřování v backendu (POST /api/chat), vlákno drží thread_id (A2A contextId).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bot, ChevronDown, ChevronRight, Lightbulb, MessageCircle, Plus, Send, X } from "lucide-react";
+import { AlertTriangle, Bot, ChevronDown, ChevronRight, Eye, Lightbulb, MessageCircle, Plus, Send, X } from "lucide-react";
 
 import { api } from "./api.js";
 import { CONFIDENCE, answerText, fmtTime, rootCauseLabel } from "./format.js";
@@ -80,7 +80,7 @@ function useThread(threadId, setThreadId, onChange) {
           const m = await api(`/chat/${id}`);
           if (!alive) return;
           setMessages((list) => list.map((x) => (x.id === id ? m : x)));
-          if (m.status !== "running") changeRef.current?.();
+          if (m.status !== "running") changeRef.current?.(m);
         } catch (e) {
           if (alive) setError(e.message);
         }
@@ -111,7 +111,18 @@ function useThread(threadId, setThreadId, onChange) {
     }
   }, [threadId, setThreadId]);
 
-  return { messages, error, send, busy: sending || !!running };
+  // Znovu načte jednu zprávu (např. po „Vrátit“ u přidané domény) a dá vědět stránce.
+  const refresh = useCallback(async (id) => {
+    try {
+      const m = await api(`/chat/${id}`);
+      setMessages((list) => list.map((x) => (x.id === id ? m : x)));
+      changeRef.current?.(m);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, []);
+
+  return { messages, error, send, refresh, busy: sending || !!running };
 }
 
 function Steps({ steps }) {
@@ -169,7 +180,39 @@ export function DiagnosisCard({ m, compact = false }) {
   );
 }
 
-function AgentMessage({ m, actions }) {
+// Co web po odpovědi sám přidal do sledovaných (spec 52), s možností vrátit.
+const AUTO_LABEL = { host: "sledovaných domén", service: "sledovaných služeb" };
+
+function AutoAdded({ items, onUndo }) {
+  const [undoing, setUndoing] = useState(null);
+  if (!items?.length) return null;
+  return items.map((a) => {
+    const name = a.kind === "host" ? a.host : `${a.namespace}/${a.service}`;
+    const undo = async () => { setUndoing(name); await onUndo(a); setUndoing(null); };
+    return (
+      <div className="note auto-added" key={`${a.kind}-${name}`}>
+        <Eye />
+        {a.watched === false ? (
+          <span className="faint">Odebráno ze {AUTO_LABEL[a.kind]}: {name}</span>
+        ) : (
+          <span>
+            Přidáno do {AUTO_LABEL[a.kind]}: <b>{name}</b>{" · "}
+            <button className="link-btn" onClick={undo} disabled={undoing === name}>Vrátit</button>
+          </span>
+        )}
+      </div>
+    );
+  });
+}
+
+async function undoAutoAdded(a) {
+  const path = a.kind === "host"
+    ? `/cert/hosts/${encodeURIComponent(a.host)}`
+    : `/metrics/services/${encodeURIComponent(a.namespace)}/${encodeURIComponent(a.service)}`;
+  try { await api(path, { method: "DELETE" }); } catch { /* už se nesleduje */ }
+}
+
+function AgentMessage({ m, actions, onRefresh }) {
   let body;
   if (m.status === "running") {
     body = (
@@ -186,6 +229,7 @@ function AgentMessage({ m, actions }) {
         <AnswerText text={answerText(m.answer) || m.diagnosis?.summary} />
         {m.chaos_proposal ? <ProposalCard proposal={m.chaos_proposal} actions={actions} /> : null}
         {m.diagnosis ? <DiagnosisCard m={m} compact={!!m.chaos_proposal} /> : null}
+        <AutoAdded items={m.auto_added} onUndo={async (a) => { await undoAutoAdded(a); await onRefresh?.(m.id); }} />
       </>
     );
   }
@@ -227,7 +271,7 @@ function Composer({ onSend, disabled, draft, placeholder }) {
 export function ChatThread({
   threadId, setThreadId, page, context, examples, agent = "radar", seed, draft, onChange, actions, placeholder,
 }) {
-  const { messages, error, send, busy } = useThread(threadId, setThreadId, onChange);
+  const { messages, error, send, refresh, busy } = useThread(threadId, setThreadId, onChange);
   const bodyRef = useRef(null);
   const lastSeed = useRef(null);
 
@@ -250,7 +294,7 @@ export function ChatThread({
         {messages.map((m) => (
           <div key={m.id} className="stack" style={{ gap: 10 }}>
             <div className="msg-user">{m.question}</div>
-            <AgentMessage m={m} actions={actions} />
+            <AgentMessage m={m} actions={actions} onRefresh={refresh} />
           </div>
         ))}
         {!messages.length && !threadId ? (
@@ -293,12 +337,20 @@ export function AskButton({ onClick }) {
   );
 }
 
+// Po přepnutí dat (spec 52) patří uložená vlákna jinému profilu: zapomenout.
+export function forgetStoredThreads() {
+  try {
+    Object.keys(sessionStorage).filter((k) => k.startsWith("radar-chat-")).forEach((k) => sessionStorage.removeItem(k));
+  } catch { /* bez úložiště nic */ }
+}
+
 function storedThread(page) {
   try { return sessionStorage.getItem(`radar-chat-${page}`) || null; } catch { return null; }
 }
 
 // Boční panel s chatem. Vlákno si pamatuje pro stránku (sessionStorage), „Nové“ začne znovu.
-export function AgentChat({ chat, page, context, examples, actions, placeholder }) {
+// onChange(zpráva?) = odeslání nebo dokončení odpovědi (stránka si např. načte nově sledované domény).
+export function AgentChat({ chat, page, context, examples, actions, placeholder, onChange }) {
   const [threadId, setThreadIdState] = useState(() => storedThread(page));
   const setThreadId = useCallback((id) => {
     setThreadIdState(id);
@@ -328,7 +380,7 @@ export function AgentChat({ chat, page, context, examples, actions, placeholder 
       {chat.isOpen || threadId ? (
         <ChatThread
           threadId={threadId} setThreadId={setThreadId} page={page} context={context}
-          examples={examples} seed={chat.seed} actions={actions} placeholder={placeholder}
+          examples={examples} seed={chat.seed} actions={actions} placeholder={placeholder} onChange={onChange}
         />
       ) : null}
     </aside>

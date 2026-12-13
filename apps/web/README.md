@@ -1,13 +1,13 @@
 # web
 
-Webové rozhraní Cluster Radaru (spec 50, 51, 60, 61): Přehled, Certifikáty (sledované domény), Metriky, Agent (chat),
-Porucha, Scénáře, Nastavení. Na Certifikátech, Metrikách a Poruše otevře „Zeptat se“ boční chat s agentem `radar`
+Webové rozhraní Cluster Radaru (spec 50, 51, 52, 60, 61): Přehled, Certifikáty (sledované domény), Metriky
+(sledované služby), Agent (chat), Porucha, Scénáře, Nastavení, Stav projektu. Na Certifikátech, Metrikách a Poruše otevře „Zeptat se“ boční chat s agentem `radar`
 (spec 42) s kontextem stránky.
 Jeden image: FastAPI vrací API na `/api/*` a sestavený React frontend na `/`. Vše je za HTTP Basic.
 
 | Adresář | Co |
 |---|---|
-| `backend/` | Python 3.12, FastAPI, SQLite (`/data/radar.db`). Balíček `radar_web`. |
+| `backend/` | Python 3.12, FastAPI, SQLite (`/data/radar.db`, další profily dat `radar-<jméno>.db`). Balíček `radar_web`. |
 | `frontend/` | React 18 + Vite, bez UI knihovny. Tmavý motiv je výchozí, světlý jde přepnout. Ikony lucide-react. |
 | `Dockerfile` | Node build frontendu → Python image. CI image jmenuje `web`. |
 
@@ -24,9 +24,15 @@ Kubernetes, vpravo půlka radaru.
 | `POST /api/cert/hosts` `{"hosts": [...], "source": "manual\|discovered"}` | Přidá sledované domény (normalizuje `https://…/`, port `:8443`; neplatné jméno = 422) |
 | `DELETE /api/cert/hosts/{host}` | Přestane doménu sledovat |
 | `POST /api/runs/cert-check` | Zkontroluje sledované domény na pozadí, vrátí `run_id` (bez sledovaných 409). Hosty v clusteru přes cert-check `POST /api/v1/run {"hosts"}`, ostatní přes `POST /api/v1/check-host`; výsledek `findings[]` + `targets[]` s `certificate` |
+| `GET /api/profile` | Profily dat (spec 52): `{"active", "profiles": [{"name", "label", "active"}]}` |
+| `PUT /api/profile` `{"name"}` | Přepne data (`ukazka` = `radar.db`, jinak `radar-<jméno>.db`, nový = prázdný). Když něco běží, 409 |
+| `POST /api/profile/reset` `{"name": "cista", "confirm"}` | Vyprázdní profil: neaktivní hned, aktivní jen s `confirm: true`. `ukazka` jen v demo režimu (znovu se naplní) |
+| `GET /api/metrics/services` | Sledované služby `{"services": [{"namespace", "service", "source", "added_at"}]}` |
+| `POST /api/metrics/services` `{"services": ["ns/svc"], "source": "manual\|chat"}` | Přidá sledované služby (neplatné = 422, max 50) |
+| `DELETE /api/metrics/services/{namespace}/{service}` | Přestane službu sledovat |
 | `GET /api/runs?module=cert-check`, `GET /api/runs/{id}` | Historie a detail běhu (doplněné `targets[]` podle spec 01) |
 | `POST /api/chat` `{"page", "context", "message", "thread_id", "agent"}` | Dotaz do chatu, vrátí `{"id", "thread_id"}`. `page` = `certifikaty\|metriky\|porucha\|agent`, `agent` = `radar` (výchozí) nebo `scrape-investigator` („Proč?“ ve Sběru metrik). Agentovi jde `[kontext]` + `[dotaz]` (spec 42), navazující dotaz se stejným A2A `contextId` |
-| `GET /api/chat/{id}` | Zpráva: jako `GET /api/investigations/{id}` + `thread_id`, `page`, `context`, `steps` (průběžné kroky), `chaos_proposal` (návrh testu z diagnózy agenta beze změny, spec 61, jinak `null`) |
+| `GET /api/chat/{id}` | Zpráva: jako `GET /api/investigations/{id}` + `thread_id`, `page`, `context`, `steps` (průběžné kroky), `chaos_proposal` (návrh testu z diagnózy agenta beze změny, spec 61, jinak `null`), `auto_added` (co odpověď přidala do sledovaných: `[{"kind": "host\|service", …, "run_id", "watched"}]`, spec 52) |
 | `GET /api/chat?thread_id=…`, `GET /api/chat` | Zprávy vlákna, bez parametru seznam vláken (historie na stránce Agent) |
 | `POST /api/investigations` `{"question": "..."}` | Pošle dotaz agentovi přes A2A (`message/send`) na pozadí, vrátí `id` |
 | `GET /api/investigations`, `GET /api/investigations/{id}` | Stav, odpověď, diagnóza JSON (poslední blok ```json). Chaty jsou ve stejné tabulce (`page`, `thread_id`, `context_json`, `agent`) |
@@ -38,7 +44,7 @@ Kubernetes, vpravo půlka radaru.
 | `POST /api/chaos/runs` `{"scenario": "K1" \| "U-…" \| {...}}` | Spustí test, vrátí `id` běhu (jeden naráz, jinak 409). Builtin jde chaos-check podle ID, uložený test a návrh agenta inline (chaos-check ho znovu validuje) |
 | `GET /api/chaos/runs`, `GET /api/chaos/runs/{id}` | Historie a detail běhu (během běhu `live` = stav z chaos-check, po konci uložený výsledek) |
 | `POST /api/runs/scrape-check` `{"services": "ns/svc
-…"}` | Kontrola sběru metrik pro seznam služeb: pro každou volá scrape-check `POST /api/v1/check` (spec 30). Demo režim vrací výsledky podle tabulky ve spec 30. |
+…"}` | Kontrola sběru metrik: bez seznamu sledované služby (žádná = 409), se seznamem jednorázově. Pro každou službu volá scrape-check `POST /api/v1/check` (spec 30). Demo režim vrací výsledky podle tabulky ve spec 30. |
 | `GET /api/overview` | Data pro Přehled (poslední kontrola, poslední diagnóza, aktivita) |
 | `GET /api/status` | Dostupnost cert-check, agentů (`agent` = scrape-investigator, `radar`), scrape-check, chaos-check |
 | `GET/PUT /api/settings` | Model agenta (zatím jen evidence), interval plánované kontroly sledovaných domén (0 = vypnuto), práh expirace |
@@ -59,9 +65,9 @@ UI se na běžící úlohy ptá každé 3 s.
 | `KAGENT_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/scrape-investigator` | Měřený agent: měření, „Proč?“ ve Sběru metrik |
 | `KAGENT_RADAR_A2A_URL` | `http://kagent-controller.kagent.svc:8083/api/a2a/kagent/radar` | Agent `radar` pro chat (spec 42, 51) |
 | `AGENT_TIMEOUT_S` | `400` | |
-| `DB_PATH` | `./radar.db` | |
+| `DB_PATH` | `./radar.db` | Profil `ukazka`. Další profily `radar-<jméno>.db` a soubor `active-profile` ve stejném adresáři. |
 | `STATIC_DIR` | `src/radar_web/static` | Sestavený frontend (v image `/app/static`). |
-| `RADAR_DEMO` | `0` | `1` = nevolá cert-check ani agenty, vrací ukázková data demo prostředí (spec 32: `shop/storefront`, `checkout/checkout`, `*.gphoenix.eu`) a naplní prázdnou DB. Chat odpovídá podle klíčových slov (6 dotazů ze spec 42 a další služby a domény). Sledované domény začínají prázdné. Porucha: testy K1, K2, K4 a D1–D3, návrh testu na „otestuj / co když / vypadne …“ + „storefront“, „worker/node/uzel“ nebo „CPU“, validace nad demo clusterem (`node: auto` → `kube-worker-2`), běh zrychlený na sekundy. |
+| `RADAR_DEMO` | `0` | `1` = nevolá cert-check ani agenty, vrací ukázková data demo prostředí (spec 32: `shop/storefront`, `checkout/checkout`, `*.gphoenix.eu`) a naplní prázdnou DB profilu `ukazka` (čistá data nikdy). Chat odpovídá podle klíčových slov (6 dotazů ze spec 42 a další služby a domény). Sledované domény začínají prázdné. Porucha: testy K1, K2, K4 a D1–D3, návrh testu na „otestuj / co když / vypadne …“ + „storefront“, „worker/node/uzel“ nebo „CPU“, validace nad demo clusterem (`node: auto` → `kube-worker-2`), běh zrychlený na sekundy. |
 
 ## Lokálně
 
@@ -98,6 +104,20 @@ default-deny, je potřeba povolit provoz z `cluster-radar/web-backend`.
   s odpovědí (streamování `message/stream` zatím ne).
 - U hostu v clusteru je certifikát v detailu, jen když ho cert-check vrátí v `targets[].certificate` běhu
   `POST /api/v1/run` (check-host ho vrací vždy).
+
+## Data, sledované služby a přidání z chatu (spec 52)
+
+- **Data: Ukázková | Čistá** v Nastavení. Každý profil je vlastní SQLite soubor (běhy, chaty, sledované domény
+  a služby, uložené testy, měření, nastavení), aktivní je v `active-profile`. Přepnutí vymění soubor v jediném
+  objektu `Database`, takže moduly, plánovač i vlákna na pozadí píšou do právě aktivního profilu; během běžící
+  úlohy přepnout nejde (409). „Vyprázdnit čistá data“ smaže čistý profil. V bočním panelu je pak odznak „čistá data“.
+- **Metriky** kontrolují sledované služby (prázdný stav s polem `namespace/service`). Panel Služby (N) ukáže seznam
+  s odebráním a čip „Měřicí sada S00–S10“.
+- **Z chatu**: když odpověď agenta `radar` jmenuje doménu (`subject.host`, stránka Certifikáty nebo téma certificates)
+  nebo službu (`subject.namespace` + `name`, téma metrics), kterou nikdo nesleduje, backend ji po dokončení odpovědi
+  přidá (`source: chat`) a spustí kontrolu. Chat ukáže „Přidáno do sledovaných domén: … · Vrátit“.
+- **Stav projektu** (`/stav`): přehled hotového, změn z uživatelského testování a dalších kroků. Texty jsou v datech
+  na začátku `frontend/src/pages/ProjectStatus.jsx`.
 
 ## Porucha (spec 60, 61)
 

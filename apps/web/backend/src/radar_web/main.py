@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
-from . import certs, chaos, chat, clients, demo, measurement, scrape
+from . import certs, chaos, chat, clients, demo, measurement, profiles, scrape
 from .config import Settings
 from .db import Database
 
@@ -40,8 +40,10 @@ class SettingsIn(BaseModel):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    db = Database(settings.db_path)
-    if settings.demo and db.is_empty():
+    # Profily dat (spec 52): radar.db = ukázková, radar-<jméno>.db = další (čistá). Demo plní jen ukázkovou.
+    data_profiles = profiles.Profiles(settings.db_path)
+    db = Database(data_profiles.db_file(data_profiles.active))
+    if settings.demo and data_profiles.active == profiles.DEFAULT and db.is_empty():
         demo.seed(db)
     # Běhy cert-check a dotazy na agenta trvají desítky sekund: běží na pozadí, UI se ptá na stav.
     pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="radar-job")
@@ -130,6 +132,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     measurement.register(app, db, settings, pool, auth, lambda: current_settings()["agent_model"])
     scrape.register(app, db, settings, pool, auth)
     chaos.register(app, db, settings, pool, auth)
+    profiles.register(app, db, data_profiles, auth, settings.demo, demo.seed)
+    db.abort_running(profiles.STALE)  # po restartu už nic neběží (chaos výše zapsal vlastní zprávu)
 
     @app.get("/api/overview", dependencies=auth)
     def overview() -> dict[str, Any]:

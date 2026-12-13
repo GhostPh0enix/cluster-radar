@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, KeyRound, Link2, Loader2, Moon, Sun } from "lucide-react";
+import { AlertTriangle, Check, Database, KeyRound, Link2, Loader2, Moon, Sun, Trash2 } from "lucide-react";
 
 import { api, useApi } from "../api.js";
+import { forgetStoredThreads } from "../chat.jsx";
 import { PageHead } from "../ui.jsx";
 
 const MODEL_NOTES = {
@@ -9,8 +10,60 @@ const MODEL_NOTES = {
   "claude-sonnet-5-5": "Přesnější na složité případy (~0,10 USD na dotaz). Na měření a demo.",
 };
 
+// Profily dat (spec 52): ukázková data, nebo čistá pro předvedení „od nuly“. Přepnutí platí hned.
+function DataCard({ onSwitched }) {
+  const { data: profile, reload } = useApi("/profile");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function call(path, method, body) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(path, { method, body });
+      forgetStoredThreads();
+      await reload();
+      window.dispatchEvent(new Event("radar-profile"));
+      onSwitched();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const switchTo = (name) => name !== profile?.active && call("/profile", "PUT", { name });
+  const wipe = () => {
+    if (!window.confirm("Vyprázdnit čistá data? Smaže se historie, chaty a sledované domény i služby v čistých datech. Nejde vrátit.")) return;
+    call("/profile/reset", "POST", { name: "cista", confirm: true });
+  };
+  const list = profile?.profiles || [];
+  const main = list.filter((p) => p.name === "ukazka" || p.name === "cista");
+
+  return (
+    <div className="card">
+      <div className="card-head"><h2>Data</h2><Database size={16} className="muted" /></div>
+      <div className="card-body stack" style={{ gap: 12 }}>
+        <div className="row-title">
+          <div className="segmented">
+            {main.map((p) => (
+              <button key={p.name} className={p.active ? "on" : ""} onClick={() => switchTo(p.name)} disabled={busy}>{p.label}</button>
+            ))}
+          </div>
+          {busy ? <Loader2 className="spin muted" size={16} /> : null}
+        </div>
+        {profile && !main.some((p) => p.active) ? <div className="faint">Aktivní: {profile.active}</div> : null}
+        <div>
+          <button className="btn btn-sm" onClick={wipe} disabled={busy}><Trash2 /> Vyprázdnit čistá data</button>
+        </div>
+        {error ? <div className="note warn"><AlertTriangle /><span>{error}</span></div> : null}
+      </div>
+    </div>
+  );
+}
+
 export default function Settings() {
-  const { data } = useApi("/settings");
+  const { data, reload } = useApi("/settings");
   const [values, setValues] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -108,6 +161,8 @@ export default function Settings() {
         </div>
 
         <div className="stack">
+          <DataCard onSwitched={reload} />
+
           <div className="card">
             <div className="card-head"><h2>Vzhled</h2></div>
             <div className="card-body">

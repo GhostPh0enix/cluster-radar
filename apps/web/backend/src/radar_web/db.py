@@ -68,8 +68,15 @@ CREATE TABLE IF NOT EXISTS measurement_rows (
 CREATE TABLE IF NOT EXISTS watched_hosts (
     host TEXT PRIMARY KEY,
     port INTEGER NOT NULL DEFAULT 443,
-    source TEXT NOT NULL,            -- manual | discovered
+    source TEXT NOT NULL,            -- manual | discovered | chat
     added_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watched_services (
+    namespace TEXT NOT NULL,
+    service TEXT NOT NULL,
+    source TEXT NOT NULL,            -- manual | chat
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (namespace, service)
 );
 CREATE TABLE IF NOT EXISTS chaos_scenarios (
     id TEXT PRIMARY KEY,             -- U-<8 znaků> (spec 61)
@@ -83,7 +90,7 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 """
 
-JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios", "steps", "context_json", "scenario_json"}
+JSON_COLUMNS = {"summary", "result", "diagnosis", "scenarios", "steps", "context_json", "scenario_json", "auto_added"}
 
 # Sloupce přidané po první verzi (DB na PVC už existuje): doplní se přes ALTER TABLE.
 MIGRATIONS = {
@@ -98,6 +105,7 @@ MIGRATIONS = {
         "agent": "TEXT",             # radar | scrape-investigator (NULL = scrape-investigator, starší záznamy)
         "a2a_context_id": "TEXT",    # contextId z odpovědi A2A, navazující dotaz ho posílá
         "steps": "TEXT",             # průběžné kroky během běhu (JSON)
+        "auto_added": "TEXT",        # co chat přidal do sledovaných (JSON, spec 52)
     },
     "runs": {"external_id": "TEXT", "scenario_id": "TEXT"},  # scenario_id: test řízené poruchy (spec 61)
 }
@@ -107,24 +115,92 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _connect(path: Path) -> sqlite3.Connection:
+    """Otevře SQLite, vytvoří tabulky a doplní sloupce starších verzí."""
+    if str(path) != ":memory:":
+        path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    conn.executescript(SCHEMA)
+    for table, columns in MIGRATIONS.items():
+        existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for name, kind in columns.items():
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+    # Index až po migraci (sloupec ve staré DB vzniká přes ALTER TABLE).
+    conn.execute("CREATE INDEX IF NOT EXISTS investigations_thread ON investigations (thread_id)")
+    if "runs" in tables and "watched_services" not in tables:
+        _migrate_watched_services(conn)
+    conn.commit()
+    return conn
+
+
+def _migrate_watched_services(conn: sqlite3.Connection) -> None:
+    """Starší DB neměla sledované služby: převezmou se ze služeb poslední kontroly sběru metrik."""
+    row = conn.execute(
+        "SELECT result FROM runs WHERE module = 'scrape-check' AND status = 'done' AND result IS NOT NULL "
+        "ORDER BY started_at DESC LIMIT 1"
+    ).fetchone()
+    services = (json.loads(row["result"]) or {}).get("services", []) if row else []
+    conn.executemany(
+        "INSERT OR IGNORE INTO watched_services (namespace, service, source, added_at) VALUES (?, ?, 'manual', ?)",
+        [(s["namespace"], s["service"], now_iso()) for s in services if s.get("namespace") and s.get("service")],
+    )
+
+
 class Database:
-    """Tenká vrstva nad sqlite3. Jedno spojení, zámek kvůli vláknům FastAPI."""
+    """Tenká vrstva nad sqlite3. Jedno spojení, zámek kvůli vláknům FastAPI.
+
+    `switch()` vymění soubor za běhu (profily dat, spec 52): všechny moduly i vlákna na pozadí drží stejný objekt,
+    takže zapisují do souboru, který je aktivní v okamžiku zápisu.
+    """
 
     def __init__(self, path: Path):
-        if str(path) != ":memory:":
-            path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(path), check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
+        self.path = path
+        self._conn = _connect(path)
         self._lock = threading.Lock()
+
+    def switch(self, path: Path) -> None:
+        conn = _connect(path)
         with self._lock:
-            self._conn.executescript(SCHEMA)
-            for table, columns in MIGRATIONS.items():
-                existing = {r[1] for r in self._conn.execute(f"PRAGMA table_info({table})")}
-                for name, kind in columns.items():
-                    if name not in existing:
-                        self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
-            # Index až po migraci (sloupec ve staré DB vzniká přes ALTER TABLE).
-            self._conn.execute("CREATE INDEX IF NOT EXISTS investigations_thread ON investigations (thread_id)")
+            old, self._conn, self.path = self._conn, conn, path
+        old.close()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    def busy(self) -> dict[str, int]:
+        """Co právě běží (běhy, dotazy na agenta, měření): přepnout data jde jen bez běžících úloh."""
+        with self._lock:
+            runs = self._conn.execute("SELECT COUNT(*) FROM runs WHERE status = 'running'").fetchone()[0]
+            invs = self._conn.execute("SELECT COUNT(*) FROM investigations WHERE status = 'running'").fetchone()[0]
+            ms = self._conn.execute(
+                "SELECT COUNT(*) FROM measurements WHERE status IN ('running', 'cancelling')").fetchone()[0]
+        return {k: v for k, v in (("runs", runs), ("investigations", invs), ("measurements", ms)) if v}
+
+    def abort_running(self, message: str) -> None:
+        """Úlohy, které zůstaly „running“ po restartu, už žádné vlákno nedokončí: označí se jako chyba."""
+        now = now_iso()
+        with self._lock:
+            self._conn.execute("UPDATE runs SET status = 'error', finished_at = ?, error = ? WHERE status = 'running'",
+                               (now, message))
+            self._conn.execute(
+                "UPDATE investigations SET status = 'error', finished_at = ?, error = ? WHERE status = 'running'",
+                (now, message))
+            self._conn.execute(
+                "UPDATE measurements SET status = 'error', finished_at = ?, error = ? "
+                "WHERE status IN ('running', 'cancelling')", (now, message))
+            self._conn.commit()
+
+    def wipe(self) -> None:
+        """Smaže všechna data v aktuálním souboru (tabulky zůstanou)."""
+        with self._lock:
+            tables = [r[0] for r in self._conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+            for table in tables:
+                self._conn.execute(f"DELETE FROM {table}")
             self._conn.commit()
 
     # ------------------------------------------------------------------ pomocné
@@ -246,6 +322,10 @@ class Database:
     def set_investigation_steps(self, inv_id: str, steps: list[dict[str, Any]]) -> None:
         self._exec("UPDATE investigations SET steps = ? WHERE id = ?", (json.dumps(steps, ensure_ascii=False), inv_id))
 
+    def set_auto_added(self, inv_id: str, items: list[dict[str, Any]]) -> None:
+        self._exec("UPDATE investigations SET auto_added = ? WHERE id = ?",
+                   (json.dumps(items, ensure_ascii=False), inv_id))
+
     def finish_investigation(
         self,
         inv_id: str,
@@ -339,6 +419,28 @@ class Database:
     def remove_watched(self, host: str) -> bool:
         with self._lock:
             cur = self._conn.execute("DELETE FROM watched_hosts WHERE host = ?", (host,))
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    # ------------------------------------------------------------------ sledované služby (spec 52)
+
+    def list_watched_services(self) -> list[dict[str, Any]]:
+        return self._all("SELECT namespace, service, source, added_at FROM watched_services ORDER BY namespace, service")
+
+    def add_watched_services(self, services: list[tuple[str, str]], source: str) -> int:
+        with self._lock:
+            before = self._conn.total_changes
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO watched_services (namespace, service, source, added_at) VALUES (?, ?, ?, ?)",
+                [(ns, svc, source, now_iso()) for ns, svc in services],
+            )
+            self._conn.commit()
+            return self._conn.total_changes - before
+
+    def remove_watched_service(self, namespace: str, service: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM watched_services WHERE namespace = ? AND service = ?",
+                                     (namespace, service))
             self._conn.commit()
             return cur.rowcount > 0
 

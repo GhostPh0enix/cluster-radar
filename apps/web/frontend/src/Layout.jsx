@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
-import { Bot, Flame, FlaskConical, LayoutGrid, Moon, ScanSearch, Settings, ShieldCheck, Sun } from "lucide-react";
-import { useState } from "react";
+import { Bot, ClipboardCheck, Flame, FlaskConical, LayoutGrid, Moon, ScanSearch, Settings, ShieldCheck, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { useApi } from "./api.js";
 
@@ -30,8 +30,19 @@ function useTheme() {
 
 export default function Layout() {
   const [theme, toggleTheme] = useTheme();
-  const { data: overview } = useApi("/overview", 15000);
+  const { data: overview, reload: reloadOverview } = useApi("/overview", 15000);
   const { data: status } = useApi("/status", 30000);
+  const { data: profile, reload: reloadProfile } = useApi("/profile", 30000);
+
+  // Nastavení po přepnutí dat pošle událost: odznak se změní hned.
+  useEffect(() => {
+    const onSwitch = () => { reloadProfile(); reloadOverview(); };
+    window.addEventListener("radar-profile", onSwitch);
+    return () => window.removeEventListener("radar-profile", onSwitch);
+  }, [reloadProfile, reloadOverview]);
+  const profileLabel = profile && profile.active !== "ukazka"
+    ? (profile.profiles.find((p) => p.active)?.label || profile.active).toLowerCase() + " data"
+    : null;
 
   const badges = {
     cert: overview?.cert_check?.targets_fail
@@ -75,7 +86,11 @@ export default function Layout() {
             <span className={`dot ${status ? (down.length ? "warn" : "ok") : ""}`} />
             <b>brno1</b>
             {status?.demo ? <span className="faint">demo</span> : null}
+            {profileLabel ? <span className="tag data-tag" title="Aktivní data (Nastavení)">{profileLabel}</span> : null}
           </div>
+          <NavLink to="/stav" className="nav-item">
+            <ClipboardCheck /> Stav projektu
+          </NavLink>
           <div className="foot-row">
             <NavLink to="/nastaveni" className="nav-item grow">
               <Settings /> Nastavení
