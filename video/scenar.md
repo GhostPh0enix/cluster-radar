@@ -1,58 +1,72 @@
-# Scénář a dabing videa (asi 1:30)
+# Scénář a dabing videa (asi 2:30)
 
 Dva hlasy (klony z `nahravka-hlasu.md`):
-- **PETRA**: správkyně e-shopu Pražírna, uživatelka. Mluví přirozeně, je ve stresu, nakonec se jí uleví.
+- **PETRA**: správkyně e-shopu Pražírna, uživatelka. Přirozeně, ve stresu, nakonec se jí uleví.
 - **PRŮVODKYNĚ**: představuje Cluster Radar. Klidně, věcně, sebejistě.
 
-Obraz = klipy z `record.mjs` ve `video/out/`. Sloupec **Zdroj** jsou sekundy v původním klipu, **Čas** je výsledné
-video po střihu. Repliky jsou napsané tak, aby se do daného úseku vešly (asi 2,5 slova za sekundu). Když je replika
-delší než obraz, podrž poslední snímek (freeze) nebo zpomal, ne naopak.
+Obraz = klipy z `record.mjs` (`uvod`, `metriky`, `certifikat`, `porucha`, `stav`). Web je při nahrávání přepnutý na
+**čistá data** (skript to udělá sám): žádná historie, nic sledovaného, Radar se používá od nuly a služby a domény se
+přidávají až během videa. Časy jsou odhad, přesné sekundy doplníme po nahrání (čekání na agenta se zrychlí nebo
+vystřihne). V ElevenLabs generuj každou repliku zvlášť; PETRA vyšší Style, PRŮVODKYNĚ vyšší Stability.
 
-V ElevenLabs generuj každou repliku zvlášť (snadný střih). U PETRY nastav vyšší Style/expresivitu, u PRŮVODKYNĚ
-vyšší Stability. Mezi replikami nech ve střihu 0,2–0,4 s ticha.
+## Scéna 0: Úvod (klip `uvod`, asi 0:00–0:10)
 
-## Scéna 1: Metriky (klip `metriky.webm`, 43 s → asi 27 s)
+| Obraz | Kdo | Text |
+|---|---|---|
+| Přehled Cluster Radaru, prázdné dlaždice | PRŮVODKYNĚ | „Tohle je Cluster Radar hned po instalaci. Žádná data, nic nastaveného. Podívejme se, jak s ním začne úplně běžná správkyně.“ |
 
-| Čas | Zdroj | Obraz | Kdo | Text | Střih |
-|---|---|---|---|---|---|
-| 0:00–0:04 | 3–7 | Grafana „Pražírna – služby“, `shop/reviews`, velké „No data“ | PETRA | „Služba reviews: No data. Proč mi zase nechodí metriky?“ | začni rovnou tady (0–3 s je černo) |
-| 0:04–0:09 | 7–12 | kurzor přejíždí prázdné panely | PRŮVODKYNĚ | „Cesta metrik se může přerušit na osmi místech. Hledat ručně znamená desítky minut v konfiguraci.“ | |
-| 0:09–0:12 | 12–16 | Cluster Radar, stránka Agent, nové vlákno | PRŮVODKYNĚ | „S Cluster Radarem se prostě zeptáte.“ | |
-| 0:12–0:16 | 17–27 | psaní dotazu | PETRA | „Nefungují mi metriky ze služby reviews. Proč?“ | zrychlit 2,5× |
-| 0:16–0:20 | 27–36 | agent prověřuje | PRŮVODKYNĚ | „Agent projde stejné kroky jako zkušený admin. V clusteru nic nemění, jen čte.“ | zrychlit 2,5× |
-| 0:20–0:25 | 36–41 | odpověď: věta, problémy, údaje o službě, doporučení | PRŮVODKYNĚ | „ServiceMonitor hledá aplikaci review, ale služba se jmenuje reviews. Chybí jedno písmenko.“ | |
-| 0:25–0:27 | 41–43 | odpověď (podrž) | PETRA | „Aha! Takže stačí opravit jeden řádek.“ | freeze, když nestačí |
+## Scéna 1: Metriky (klip `metriky`, asi 0:10–0:45)
 
-## Scéna 2: Certifikát (klip `certifikat.webm`, 33 s → asi 24 s)
+| Obraz | Kdo | Text |
+|---|---|---|
+| Grafana „Pražírna – služby“, `shop/reviews`, „No data“ | PETRA | „Služba reviews: No data. Proč mi zase nechodí metriky?“ |
+| kurzor přejíždí prázdné panely | PRŮVODKYNĚ | „Cesta metrik se může přerušit na osmi místech. Hledat ručně znamená desítky minut v konfiguraci.“ |
+| Cluster Radar, Metriky: „Zatím nesledujete žádnou službu“ | PRŮVODKYNĚ | „V Radaru zatím nic nesledujeme. Nevadí, prostě se zeptáme.“ |
+| psaní dotazu (zrychlit) | PETRA | „Nefungují mi metriky ze služby reviews. Proč?“ |
+| agent prověřuje (zrychlit) | PRŮVODKYNĚ | „Agent projde stejné kroky jako zkušený admin. V clusteru nic nemění, jen čte.“ |
+| odpověď agenta | PRŮVODKYNĚ | „ServiceMonitor hledá aplikaci review, ale služba se jmenuje reviews. Chybí jedno písmenko.“ |
+| chat se zavře, v tabulce přibyl řádek `shop/reviews` | PRŮVODKYNĚ | „A službu si Radar rovnou přidal mezi sledované. Příště ji zkontroluje sám.“ |
+| (podrž) | PETRA | „Aha! Takže stačí opravit jeden řádek.“ |
 
-| Čas | Zdroj | Obraz | Kdo | Text | Střih |
-|---|---|---|---|---|---|
-| 0:27–0:31 | 0–5 | prohlížeč: „Your connection is not private“ na pay.gphoenix.eu | PETRA | „A teď nefungují platby! Prohlížeč hlásí chybu certifikátu.“ | |
-| 0:31–0:36 | 6–12 | Certifikáty, seznam domén nalezených v clusteru | PRŮVODKYNĚ | „Cluster Radar sám našel všechny HTTPS domény v clusteru. Nic nemusíte vypisovat ručně.“ | |
-| 0:36–0:39 | 12–16 | otevře se chat, psaní dotazu | PETRA | „Proč pay.gphoenix.eu hází SSL chybu?“ | |
-| 0:39–0:42 | 16–27 | agent prověřuje | PRŮVODKYNĚ | „Agent zkontroluje certifikát přímo na serveru. Tajné klíče přitom nikdy nevidí.“ | zrychlit 3× |
-| 0:42–0:48 | 27–33 | odpověď agenta | PRŮVODKYNĚ | „Certifikát je vystavený jen na payments.gphoenix.eu, ne na pay. A víme přesně, který opravit.“ | |
-| 0:48–0:51 | 33 | odpověď (podrž) | PETRA | „To by mě nenapadlo ani za hodinu.“ | freeze |
+## Scéna 2: Certifikát (klip `certifikat`, asi 0:45–1:15)
 
-## Scéna 3: Řízená porucha (klip `porucha.webm`, 99 s → asi 30 s)
+| Obraz | Kdo | Text |
+|---|---|---|
+| prohlížeč: chyba certifikátu na pay.gphoenix.eu | PETRA | „A teď nefungují platby! Prohlížeč hlásí chybu certifikátu.“ |
+| Certifikáty: „Zatím nesledujete žádnou doménu“, pod tím domény nalezené v clusteru | PRŮVODKYNĚ | „Radar sám našel všechny HTTPS domény v clusteru. Ani tady ale nemusíme nic nastavovat.“ |
+| otevře se chat, psaní dotazu | PETRA | „Proč pay.gphoenix.eu hází SSL chybu?“ |
+| agent prověřuje (zrychlit) | PRŮVODKYNĚ | „Agent zkontroluje certifikát přímo na serveru. Tajné klíče přitom nikdy nevidí.“ |
+| odpověď agenta | PRŮVODKYNĚ | „Certifikát je vystavený jen na payments.gphoenix.eu, ne na pay. Víme přesně, co opravit.“ |
+| chat se zavře, doména pay.gphoenix.eu je v tabulce s červenou chybou | PRŮVODKYNĚ | „Doména se sama přidala mezi sledované. Až certifikát opravíte, Radar to pozná.“ |
+| (podrž) | PETRA | „To by mě nenapadlo ani za hodinu.“ |
 
-| Čas | Zdroj | Obraz | Kdo | Text | Střih |
-|---|---|---|---|---|---|
-| 0:51–0:57 | 0–5 | stránka Porucha, poslední test „Alert přišel za 61 s“ | PETRA | „Minulý měsíc nám vypadla služba a nikdo si toho nevšiml. Volali nám až zákazníci.“ | zpomalit nebo freeze na 6 s |
-| 0:57–1:00 | 5–7 | klik na „Nový test“, otevře se chat | PRŮVODKYNĚ | „Výpadek si vyzkoušejte dřív, než přijde doopravdy.“ | |
-| 1:00–1:04 | 7–13 | psaní dotazu | PETRA | „Otestuj výpadek storefrontu a orders-api najednou. Všimneme si toho?“ | zrychlit 1,5× |
-| 1:04–1:09 | 13–89 | agent prověřuje | PRŮVODKYNĚ | „Agent zjistí, kde smí test běžet a které alerty služby hlídají. Pak navrhne test na míru.“ | **vystřihnout**: nech 2 s na začátku a 2 s před odpovědí, nebo zrychlit asi 15× |
-| 1:09–1:16 | 89–96 | návrh testu: „Výpadek storefront“, PodChaos, 2 min, alert PrazirnaServiceDown | PRŮVODKYNĚ | „Výpadek storefrontu na dvě minuty, čekáme alert PrazirnaServiceDown. Pro orders-api doporučí druhý test zvlášť.“ | |
-| 1:16–1:21 | 96–99 | kurzor na „Spustit“ | PRŮVODKYNĚ | „Spustíte ho jedním kliknutím a hned víte, jestli by alert opravdu přišel.“ | freeze na tlačítku |
-| 1:21–1:23 | 99 | (podrž) | PETRA | „Konečně to budeme vědět dřív než zákazníci.“ | |
+## Scéna 3: Řízená porucha (klip `porucha`, asi 1:15–1:45)
 
-## Závěr (asi 1:23–1:32)
+| Obraz | Kdo | Text |
+|---|---|---|
+| Porucha: „Zatím žádný test“ | PETRA | „Minulý měsíc nám vypadla služba a nikdo si toho nevšiml. Volali nám až zákazníci.“ |
+| klik na „Nový test“ | PRŮVODKYNĚ | „Výpadek si vyzkoušejte dřív, než přijde doopravdy. Test nemusíte psát, stačí ho popsat.“ |
+| psaní dotazu | PETRA | „Otestuj výpadek storefrontu a orders-api najednou. Zjistíme to?“ |
+| agent prověřuje (vystřihnout na pár sekund) | PRŮVODKYNĚ | „Agent zjistí, kde smí test běžet a které alerty služby hlídají. Pak navrhne test na míru.“ |
+| karta návrhu testu | PRŮVODKYNĚ | „Výpadek storefrontu na dvě minuty, čekáme alert PrazirnaServiceDown. Pro orders-api doporučí druhý test zvlášť.“ |
+| klik na „Uložit“, test se objeví v seznamu | PRŮVODKYNĚ | „Test se uloží a spustíte ho kdykoli znovu, jedním kliknutím.“ |
+| (podrž) | PETRA | „Konečně to budeme vědět dřív než zákazníci.“ |
 
-| Čas | Obraz | Kdo | Text |
-|---|---|---|---|
-| 1:23–1:29 | statický snímek: Přehled Cluster Radaru, nebo logo | PRŮVODKYNĚ | „Na scénářích se známou příčinou našel agent správnou odpověď ve dvanácti z dvanácti případů, v průměru za patnáct sekund.“ |
-| 1:29–1:32 | logo a název | PRŮVODKYNĚ | „Cluster Radar. Příčinu najde za vás.“ |
+## Scéna 4: Stav projektu (klip `stav`, asi 1:45–2:30)
 
-Volitelně (pokud zadání chce architekturu a srovnání, asi 20 s navíc, jen PRŮVODKYNĚ nad statickými snímky):
-- schéma z README: „Deterministické kontroly řeknou kde, AI agent řekne proč. Agent má jen práva ke čtení a nikdy nevidí Secrety.“
-- srovnání: „Ručně desítky minut, obecný chatbot bez přístupu jen hádá, Cluster Radar odpoví s důkazem za patnáct sekund a data zůstávají v clusteru.“
+Celé PRŮVODKYNĚ, kurzor postupně přejíždí sloupce Hotovo → Z uživatelského testování → Do budoucna.
+
+| Obraz | Text |
+|---|---|
+| sloupec **Hotovo**, moduly | „Co jsme stihli: tři moduly. Kontrolu certifikátů, kontrolu sběru metrik a řízenou poruchu, která byla v plánu jen jako volitelná. Nad nimi celou agentní nadstavbu.“ |
+| Hotovo, štítky deterministicky / agent | „Kontroly jsou deterministické a rychlé. Agent hledá příčinu: u metrik automaticky, u certifikátů a poruch na vyžádání v chatu. A navrhuje testy poruch.“ |
+| Hotovo, čísla 12/12, 9/9, 40 s, 50 s, CPU | „Na testovací sadě našel agent správnou příčinu ve dvanácti z dvanácti případů, bez agenta to bylo tři ze čtyř. Řízená porucha zachytila alert do minuty a odhalila slepé místo na zátěži procesoru.“ |
+| sloupec **Z uživatelského testování** | „Uživatelské testování nám rozhraní hodně změnilo. Původně v něm bylo moc textu, teď vidíte jen výsledek a vysvětlení až na kliknutí. A agent byl schovaný na samostatné stránce, u problému se nedalo zeptat. To mátlo, proto je teď tlačítko Zeptat se všude.“ |
+| sloupec **Do budoucna** | „Do budoucna chceme agenta pro obecný troubleshooting. Ne jen co spadlo, ale proč spolu dvě služby nekomunikují: projde DNS, síťové politiky, ingress, TLS i aplikaci, z obou směrů toku.“ |
+| Do budoucna, Odloženo | „Odložili jsme živý průběh kroků agenta, instalaci jedním příkazem a síťové poruchy, které na našem clusteru nejdou. Návod na nasazení do jiného clusteru už ale máme.“ |
+
+## Konec (asi 2:30–2:35)
+
+| Obraz | Kdo | Text |
+|---|---|---|
+| logo Cluster Radar | PRŮVODKYNĚ | „Cluster Radar. Příčinu najde za vás.“ |

@@ -1,11 +1,16 @@
 # Demo video (Playwright)
 
-Nahraje tři klipy ve Full HD s viditelným kurzorem a psaním do polí:
+Nahraje pět klipů ve Full HD s viditelným kurzorem a psaním do polí. Před nahráním přepne web na **čistá data**
+(profil `cista`, vyprázdní ho), takže se všechno přidává až během videa. `CLEAN=0` přepnutí vynechá.
+Zpět na ukázková data: Nastavení → Data → Ukázková.
+
 
 | Klip | Soubor | Co ukazuje |
 |---|---|---|
+| uvod | `out/uvod.webm` | Prázdný Přehled hned po instalaci |
 | metriky | `out/metriky.webm` | Grafana „Pražírna – služby“, služba `shop/reviews` bez dat, pak dotaz agentovi na stránce Agent |
 | certifikat | `out/certifikat.webm` | Chyba certifikátu na `https://pay.gphoenix.eu`, pak Certifikáty a dotaz agentovi |
+| stav | `out/stav.webm` | Stránka Stav projektu (závěr) |
 | porucha | `out/porucha.webm` | Porucha → Nový test, agent navrhne test výpadku služeb `storefront` a `orders-api` najednou (nic nespouští; řízená porucha je povolená jen v namespace s labelem `cluster-radar/chaos=allowed`) |
 
 Texty pro hlasy a střih: [`scenar.md`](scenar.md).
@@ -32,7 +37,7 @@ Ve složce `video` (PowerShell):
 docker run --rm --ipc=host --env-file .env -v "${PWD}:/work" -w /work -e HEADED=1 mcr.microsoft.com/playwright:v1.49.1-noble sh -c "npm install --no-audit --no-fund --silent && xvfb-run -a -s '-screen 0 1920x1080x24' node record.mjs all"
 ```
 
-Místo `all` jde jeden klip: `metriky`, `certifikat` nebo `porucha`.
+Místo `all` jde jeden nebo víc klipů: `uvod`, `metriky`, `certifikat`, `porucha`, `stav` (oddělené čárkou).
 `node selftest.mjs` ověří Docker, Playwright a kurzor bez přístupu k síti.
 
 ## Pozor na síť MUNI

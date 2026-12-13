@@ -1,7 +1,7 @@
 // Records the demo video of Cluster Radar with Playwright: one video file per scene, Full HD, a visible cursor
 // (cursor.js), slow mouse moves and typing. Run it in the Playwright Docker image, see README.md.
 //
-//   node record.mjs metriky|certifikat|porucha|all
+//   node record.mjs uvod|metriky|certifikat|porucha|stav|all   (CLEAN=0 = nepřepínat na čistá data)
 //
 // Credentials come only from environment variables (video/.env, never in Git):
 //   RADAR_USER, RADAR_PASS      basic auth of https://radar.gphoenix.eu
@@ -87,8 +87,26 @@ async function grafanaLogin(browser) {
   return statePath;
 }
 
+// closeChat closes the agent panel so the page behind it (the row that was just added) is visible.
+async function closeChat(page) {
+  const close = page.getByTitle("Zavřít (Esc)").first();
+  if (await close.count()) await click(page, close);
+  await sleep(800);
+}
+
+async function sceneIntro(page) {
+  // An empty Cluster Radar right after installation: nothing watched, no history.
+  await page.goto(`${RADAR}/`);
+  await page.getByText("Přehled").first().waitFor({ timeout: 30_000 });
+  await sleep(2000);
+  for (const name of ["Certifikáty", "Metriky", "Porucha"]) {
+    await moveTo(page, page.locator(".tile").filter({ hasText: name }).first(), 900);
+  }
+  await sleep(1500);
+}
+
 async function sceneMetrics(page) {
-  // Grafana: the dashboard of the e-shop services, service reviews has no data.
+  // Grafana: the dashboard of the shop's services, the reviews service has no data.
   await page.goto(`${GRAFANA}/d/prazirna-sluzby/?orgId=1&var-namespace=shop&var-service=reviews&from=now-1h&to=now`);
   await page.getByText("Stav sběru metrik").first().waitFor({ timeout: 30_000 });
   await sleep(2500);
@@ -96,14 +114,17 @@ async function sceneMetrics(page) {
   await moveTo(page, page.getByText("Požadavky/s").first(), 1500);
   await moveTo(page, page.getByText("Latence p95").first(), 2000);
 
-  // Cluster Radar: the agent finds the cause.
-  await page.goto(`${RADAR}/moduly/diagnostika-metrik`);
-  await page.getByLabel("Dotaz pro agenta").last().waitFor({ timeout: 30_000 });
-  await sleep(1500);
-  // A new thread, so the video shows no older conversation above the answer.
-  await click(page, page.getByText("Nové vlákno").first());
+  // Cluster Radar: the Metrics page is empty, the admin just asks. The service is added to the watched list.
+  await page.goto(`${RADAR}/moduly/sber-metrik`);
+  await page.getByText("Zatím nesledujete žádnou službu").first().waitFor({ timeout: 30_000 });
+  await sleep(2000);
+  await click(page, page.getByTitle("Zeptat se agenta na to, co je na stránce"));
   await ask(page, Q_METRICS);
-  await sleep(3000);
+  await sleep(2500);
+  await closeChat(page);
+  const row = page.getByText("reviews").first();
+  await row.waitFor({ timeout: 60_000 }).catch(() => {});
+  await moveTo(page, row, 3000);
 }
 
 async function sceneCertificate(page) {
@@ -111,29 +132,51 @@ async function sceneCertificate(page) {
   await page.goto("https://pay.gphoenix.eu/").catch(() => {});
   await sleep(4500);
 
-  // Cluster Radar: certificates, ask the agent why.
+  // Cluster Radar: no watched domains yet. Ask the agent, the domain is added and checked.
   await page.goto(`${RADAR}/moduly/certifikaty`);
-  await page.getByText("pay.gphoenix.eu").first().waitFor({ timeout: 30_000 });
-  await sleep(1500);
-  await moveTo(page, page.getByText("pay.gphoenix.eu").first(), 1200);
+  await page.getByText("Zatím nesledujete žádnou doménu").first().waitFor({ timeout: 30_000 });
+  await sleep(2000);
   await click(page, page.getByTitle("Zeptat se agenta na to, co je na stránce"));
   await ask(page, Q_CERT);
-  await sleep(3000);
+  await sleep(2500);
+  await closeChat(page);
+  const row = page.locator("table").getByText("pay.gphoenix.eu").first();
+  await row.waitFor({ timeout: 60_000 }).catch(() => {});
+  await moveTo(page, row, 3000);
 }
 
 async function sceneChaos(page) {
-  // Cluster Radar: the agent designs a fault test for two services at once. Nothing is started.
+  // Cluster Radar: no tests yet. The agent designs one, the admin saves it. Nothing is started.
   await page.goto(`${RADAR}/moduly/rizena-porucha`);
   await page.getByText("Nový test").first().waitFor({ timeout: 30_000 });
-  await sleep(1500);
+  await sleep(2000);
   await click(page, page.getByText("Nový test").first());
   await ask(page, Q_CHAOS);
-  const proposal = page.locator(".chat-panel").getByText(/Spustit|Uložit/).first();
-  if (await proposal.count()) await moveTo(page, proposal, 2500);
+  const save = page.locator(".chat-panel").getByTitle("Uložit mezi testy").first();
+  if (await save.count()) {
+    await moveTo(page, save, 1500);
+    await click(page, save);
+    await sleep(2000);
+  }
+  await closeChat(page);
+  const saved = page.locator(".tests .list-item").first();
+  if (await saved.count()) await moveTo(page, saved, 3000);
+  await sleep(1500);
+}
+
+async function sceneStatus(page) {
+  // Final scene: what was done, what users changed, what is next. Slow, the narration is long.
+  await page.goto(`${RADAR}/stav`);
+  await page.getByText("Stav projektu").first().waitFor({ timeout: 30_000 });
+  await sleep(2500);
+  for (const name of ["Hotovo", "Z uživatelského testování", "Do budoucna"]) {
+    await moveTo(page, page.getByText(name, { exact: true }).first(), 6000);
+  }
+  await moveTo(page, page.getByText("Agent pro obecný troubleshooting").first(), 6000);
   await sleep(3000);
 }
 
-const SCENES = { metriky: sceneMetrics, certifikat: sceneCertificate, porucha: sceneChaos };
+const SCENES = { uvod: sceneIntro, metriky: sceneMetrics, certifikat: sceneCertificate, porucha: sceneChaos, stav: sceneStatus };
 
 async function record(browser, name, grafanaState) {
   const context = await browser.newContext({
@@ -163,6 +206,20 @@ async function record(browser, name, grafanaState) {
   return !error;
 }
 
+// prepareClean switches the web to the empty data profile "cista" and wipes it, in a context that is not recorded.
+// CLEAN=0 skips it (e.g. when only re-recording the final scene).
+async function prepareClean(browser) {
+  if (process.env.CLEAN === "0") return;
+  const context = await browser.newContext({
+    httpCredentials: { username: need("RADAR_USER"), password: need("RADAR_PASS"), origin: RADAR },
+  });
+  const put = await context.request.put(`${RADAR}/api/profile`, { data: { name: "cista" } });
+  const reset = await context.request.post(`${RADAR}/api/profile/reset`, { data: { name: "cista", confirm: true } });
+  console.log(`clean profile: switch ${put.status()}, reset ${reset.status()}`);
+  await context.close();
+  if (!put.ok() || !reset.ok()) throw new Error("could not prepare the clean data profile");
+}
+
 async function main() {
   const which = process.argv[2] || "all";
   const names = which === "all" ? Object.keys(SCENES) : which.split(",");
@@ -173,6 +230,7 @@ async function main() {
   const browser = await chromium.launch({ headless: process.env.HEADED !== "1", args: ["--lang=cs-CZ"] });
   let ok = true;
   try {
+    await prepareClean(browser);
     const grafanaState = names.includes("metriky") ? await grafanaLogin(browser) : undefined;
     for (const name of names) ok = (await record(browser, name, grafanaState)) && ok;
   } finally {
