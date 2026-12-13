@@ -1,7 +1,7 @@
 # web
 
 Webové rozhraní Cluster Radaru (spec 50, 51, 52, 60, 61): Přehled, Certifikáty (sledované domény), Metriky
-(sledované služby), Agent (chat), Porucha, Scénáře, Nastavení, Stav projektu. Na Certifikátech, Metrikách a Poruše otevře „Zeptat se“ boční chat s agentem `radar`
+(sledované služby), Agent (chat), Porucha, Scénáře, Nastavení. Na Certifikátech, Metrikách a Poruše otevře „Zeptat se“ boční chat s agentem `radar`
 (spec 42) s kontextem stránky.
 Jeden image: FastAPI vrací API na `/api/*` a sestavený React frontend na `/`. Vše je za HTTP Basic.
 
@@ -116,8 +116,7 @@ default-deny, je potřeba povolit provoz z `cluster-radar/web-backend`.
 - **Z chatu**: když odpověď agenta `radar` jmenuje doménu (`subject.host`, stránka Certifikáty nebo téma certificates)
   nebo službu (`subject.namespace` + `name`, téma metrics), kterou nikdo nesleduje, backend ji po dokončení odpovědi
   přidá (`source: chat`) a spustí kontrolu. Chat ukáže „Přidáno do sledovaných domén: … · Vrátit“.
-- **Stav projektu** (`/stav`): přehled hotového, změn z uživatelského testování a dalších kroků. Texty jsou v datech
-  na začátku `frontend/src/pages/ProjectStatus.jsx`.
+- Stav projektu není ve webu: je to grafická karta `video/karty/stav.html` (do videa a prezentace).
 
 ## Porucha (spec 60, 61)
 

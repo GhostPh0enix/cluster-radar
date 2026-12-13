@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><link rel="stylesheet" href="styl.css">
+<style>
+  .page { padding: 64px 80px; height: 1080px; display: flex; flex-direction: column; gap: 36px; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .top h1 { font-size: 56px; font-weight: 700; color: var(--ink-strong); letter-spacing: -0.02em; }
+  .cols { display: grid; grid-template-columns: 1.15fr 0.9fr 1fr; gap: 28px; flex: 1; min-height: 0; }
+  .col { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 30px 32px;
+    border-top: 5px solid var(--line); display: flex; flex-direction: column; gap: 20px; }
+  .col.done { border-top-color: var(--ok); }
+  .col.test { border-top-color: var(--brand); }
+  .col.next { border-top-color: var(--violet); }
+  .col h2 { font-size: 34px; color: var(--ink-strong); display: flex; align-items: center; gap: 12px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .mod { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 25px; font-weight: 600; color: var(--ink-strong); }
+  .mod small { display: block; font-size: 20px; font-weight: 400; color: var(--ink-muted); margin-top: 2px; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: auto; }
+  .num { background: var(--surface-muted); border-radius: 14px; padding: 14px 16px; }
+  .num b { display: block; font-size: 38px; color: var(--ink-strong); letter-spacing: -0.02em; }
+  .num span { font-size: 17px; color: var(--ink-muted); }
+  .chg { display: flex; flex-direction: column; gap: 6px; }
+  .chg .was { font-size: 20px; color: var(--ink-faint); text-decoration: line-through; }
+  .chg .now { font-size: 24px; font-weight: 600; color: var(--ink-strong); }
+  .chg .now::before { content: "→ "; color: var(--brand); }
+  .item b { font-size: 25px; color: var(--ink-strong); display: block; }
+  .item div { font-size: 20px; color: var(--ink-muted); margin-top: 4px; line-height: 1.35; }
+  .layers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .layers .tag { font-size: 16px; height: 28px; }
+  .post { margin-top: auto; font-size: 19px; color: var(--ink-faint); line-height: 1.5; }
+  .post b { color: var(--ink-muted); }
+</style></head>
+<body><div class="page">
+  <div class="top">
+    <h1>Stav projektu</h1>
+    <div class="brand"><img src="../../apps/web/frontend/public/logo.svg" alt=""><b>Cluster <span>Radar</span></b></div>
+  </div>
+  <div class="cols">
+    <div class="col done">
+      <h2><span class="dot" style="background:var(--ok)"></span>Hotovo</h2>
+      <div class="mod"><div>Certifikáty<small>kontrola CC1–CC6, agent na vyžádání</small></div><span class="tag">deterministicky</span></div>
+      <div class="mod"><div>Sběr metrik<small>porovnávač SC1–SC8, příčinu najde agent</small></div><span class="tag agent">„Proč?“ → agent</span></div>
+      <div class="mod"><div>Řízená porucha<small>Chaos Mesh, ověření alertu, výpadek nodu<br>původně volitelný modul, stihli jsme ho</small></div><span class="tag">deterministicky</span></div>
+      <div class="mod"><div>Agentní nadstavba<small>agent nad všemi moduly, „Zeptat se“ všude, návrh testů</small></div><span class="tag agent">agent</span></div>
+      <div class="nums">
+        <div class="num"><b>12/12</b><span>agent, testovací sada<br>bez agenta 3/4</span></div>
+        <div class="num"><b>9/9</b><span>dotazů agenta<br>radar</span></div>
+        <div class="num"><b>&lt; 1 min</b><span>alert při výpadku<br>CPU: slepé místo</span></div>
+      </div>
+    </div>
+    <div class="col test">
+      <h2><span class="dot" style="background:var(--brand)"></span>Z uživatelského testování</h2>
+      <div class="chg"><span class="was">Moc textu na stránkách</span><span class="now">Jen výsledek, vysvětlení na kliknutí</span></div>
+      <div class="chg"><span class="was">Agent jen na samostatné stránce, u modulů se nešlo zeptat</span><span class="now">„Zeptat se“ na každé stránce</span></div>
+      <div class="chg"><span class="was">Data se musela připravit předem</span><span class="now">Začnete od nuly, domény a služby přidá dotaz</span></div>
+      <div class="chg"><span class="was">Testovací názvy scn-NN</span><span class="now">Realistické prostředí e-shopu</span></div>
+    </div>
+    <div class="col next">
+      <h2><span class="dot" style="background:var(--violet)"></span>Do budoucna</h2>
+      <div class="item"><b>Agent pro obecný troubleshooting</b>
+        <div>Ne jen „co spadlo“, ale „proč spolu dvě služby nekomunikují“. Projde vrstvy z obou směrů toku:</div>
+        <div class="layers"><span class="tag">DNS</span><span class="tag">Service a endpointy</span><span class="tag">NetworkPolicy, Hubble</span><span class="tag">Gateway / Ingress</span><span class="tag">TLS</span><span class="tag">aplikace</span></div>
+      </div>
+      <div class="item"><b>Živý průběh kroků agenta</b><div>Kroky vidět hned, ne až s odpovědí.</div></div>
+      <div class="item"><b>Instalace jedním Helm chartem</b><div>Do libovolného clusteru s autodetekcí. Návod už je v repu.</div></div>
+      <div class="post"><b>Odloženo:</b> síťové poruchy NetworkChaos (Talos nemá iptables), skutečné vypnutí VM.</div>
+    </div>
+  </div>
+</div></body></html>

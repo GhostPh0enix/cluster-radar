@@ -50,9 +50,7 @@ a na konci stránku se stavem projektu. Ukázková data přitom zůstanou.
   Certifikáty / Metriky si po odpovědi načte seznam a počká na spuštěnou kontrolu.
 - Demo odpovědi mají `subject` (6 dotazů ze spec 42, `reviews`, `pay.gphoenix.eu` i z kontextu stránky).
 
-## 4. Stránka Stav projektu
+## 4. Stav projektu
 
-Route `/stav`, v bočním panelu dole u Nastavení. Tři karty s krátkými body: **Hotovo** (3 moduly, kdo používá
-agenta, agentní nadstavba, výsledky), **Z uživatelského testování** (co bylo → co je), **Do budoucna** (obecný
-troubleshooting agentem přes vrstvy, streaming kroků, Helm chart s autodetekcí, odložené). Obsah je datová
-struktura na začátku `src/pages/ProjectStatus.jsx`.
+Není stránka webu (původně `/stav`, odebráno 13. 12.). Je to grafická karta `video/karty/stav.html` → `stav.png`
+(1920×1080) do závěru videa a do prezentace.

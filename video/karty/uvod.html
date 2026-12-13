@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><link rel="stylesheet" href="styl.css">
+<style>
+  .wrap { height: 1080px; display: flex; flex-direction: column; justify-content: center; padding: 0 160px; }
+  .logo { width: 220px; height: 220px; margin-bottom: 48px; }
+  h1 { font-size: 112px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; color: var(--ink-strong); }
+  h1 span { color: var(--brand); }
+  .claim { margin-top: 28px; font-size: 44px; color: var(--ink); font-weight: 500; }
+  .sub { margin-top: 18px; font-size: 28px; color: var(--ink-muted); max-width: 1200px; line-height: 1.4; }
+  .chips { display: flex; gap: 14px; margin-top: 44px; }
+  .chips .tag { height: 44px; font-size: 22px; padding: 0 18px; border-radius: 12px; }
+  .foot { position: absolute; left: 160px; right: 160px; bottom: 70px; display: flex; justify-content: space-between;
+    font-size: 22px; color: var(--ink-faint); border-top: 1px solid var(--line); padding-top: 22px; }
+</style></head>
+<body>
+  <div class="wrap">
+    <img class="logo" src="../../apps/web/frontend/public/logo.svg" alt="">
+    <h1>Cluster <span>Radar</span></h1>
+    <div class="claim">Příčinu problému v Kubernetes najde za vás.</div>
+    <div class="sub">Kontroly certifikátů, sběru metrik a řízené poruchy s AI agentem, který hledá příčinu i s důkazem.</div>
+    <div class="chips">
+      <span class="tag">Certifikáty</span><span class="tag">Sběr metrik</span><span class="tag">Řízená porucha</span>
+      <span class="tag agent">AI agent</span>
+    </div>
+  </div>
+  <div class="foot"><span>Semestrální projekt</span><span>Jakub · Anna · Adam · Jana</span></div>
+</body></html>

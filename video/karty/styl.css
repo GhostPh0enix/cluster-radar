@@ -1,0 +1,26 @@
+/* Grafické karty do videa a prezentace (1920×1080). Barvy a písmo jako web Cluster Radaru (tmavý motiv). */
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap");
+:root {
+  --canvas: #0e0f14; --surface: #161821; --surface-muted: #1b1d28; --line: #2d3144;
+  --ink-strong: #f2f2f7; --ink: #e1e2ea; --ink-muted: #8b8ea3; --ink-faint: #626579;
+  --brand: #a594f9; --brand-bg: #1c1934; --ok: #4cc38a; --ok-bg: #13281f; --fail: #f07178; --fail-bg: #311a1e;
+  --warn: #e5b04a; --violet: #f0a3d4; --blue: #3b82f6;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; }
+body {
+  background: radial-gradient(1200px 700px at 85% -10%, rgb(124 106 242 / 0.18), transparent 60%),
+              radial-gradient(900px 600px at -10% 110%, rgb(59 130 246 / 0.12), transparent 60%), var(--canvas);
+  color: var(--ink); font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.brand { display: flex; align-items: center; gap: 18px; }
+.brand img { width: 64px; height: 64px; }
+.brand b { font-size: 34px; font-weight: 700; color: var(--ink-strong); letter-spacing: -0.01em; }
+.brand b span { color: var(--brand); }
+.muted { color: var(--ink-muted); }
+.faint { color: var(--ink-faint); }
+.tag { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; font-size: 18px; font-weight: 600;
+  background: var(--surface-muted); color: var(--ink-muted); white-space: nowrap; }
+.tag.agent { background: var(--brand-bg); color: var(--brand); }
+.tag.ok { background: var(--ok-bg); color: var(--ok); }

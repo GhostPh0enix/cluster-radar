@@ -1,7 +1,7 @@
 // Records the demo video of Cluster Radar with Playwright: one video file per scene, Full HD, a visible cursor
 // (cursor.js), slow mouse moves and typing. Run it in the Playwright Docker image, see README.md.
 //
-//   node record.mjs uvod|metriky|certifikat|porucha|stav|all   (CLEAN=0 = nepřepínat na čistá data)
+//   node record.mjs uvod|metriky|certifikat|porucha|all   (CLEAN=0 = nepřepínat na čistá data)
 //
 // Credentials come only from environment variables (video/.env, never in Git):
 //   RADAR_USER, RADAR_PASS      basic auth of https://radar.gphoenix.eu
@@ -164,19 +164,7 @@ async function sceneChaos(page) {
   await sleep(1500);
 }
 
-async function sceneStatus(page) {
-  // Final scene: what was done, what users changed, what is next. Slow, the narration is long.
-  await page.goto(`${RADAR}/stav`);
-  await page.getByText("Stav projektu").first().waitFor({ timeout: 30_000 });
-  await sleep(2500);
-  for (const name of ["Hotovo", "Z uživatelského testování", "Do budoucna"]) {
-    await moveTo(page, page.getByText(name, { exact: true }).first(), 6000);
-  }
-  await moveTo(page, page.getByText("Agent pro obecný troubleshooting").first(), 6000);
-  await sleep(3000);
-}
-
-const SCENES = { uvod: sceneIntro, metriky: sceneMetrics, certifikat: sceneCertificate, porucha: sceneChaos, stav: sceneStatus };
+const SCENES = { uvod: sceneIntro, metriky: sceneMetrics, certifikat: sceneCertificate, porucha: sceneChaos };
 
 async function record(browser, name, grafanaState) {
   const context = await browser.newContext({

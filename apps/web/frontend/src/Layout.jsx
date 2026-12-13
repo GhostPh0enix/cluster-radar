@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
-import { Bot, ClipboardCheck, Flame, FlaskConical, LayoutGrid, Moon, ScanSearch, Settings, ShieldCheck, Sun } from "lucide-react";
+import { Bot, Flame, FlaskConical, LayoutGrid, Moon, ScanSearch, Settings, ShieldCheck, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useApi } from "./api.js";
@@ -88,9 +88,6 @@ export default function Layout() {
             {status?.demo ? <span className="faint">demo</span> : null}
             {profileLabel ? <span className="tag data-tag" title="Aktivní data (Nastavení)">{profileLabel}</span> : null}
           </div>
-          <NavLink to="/stav" className="nav-item">
-            <ClipboardCheck /> Stav projektu
-          </NavLink>
           <div className="foot-row">
             <NavLink to="/nastaveni" className="nav-item grow">
               <Settings /> Nastavení
